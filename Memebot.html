@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<title>Memebot</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #ffffff; --text: #111827; --muted: #6b7280; --line: #e5e7eb;
+    --blue: #2563eb; --blue-d: #1d4ed8; --green: #059669; --red: #dc2626; --amber: #d97706;
+    --warn-bg: #fef3c7; --bad-bg: #fee2e2; --ok-bg: #d1fae5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b1220; --card: #131c2e; --text: #e5e7eb; --muted: #9ca3af; --line: #253047;
+      --warn-bg: #3b2f0b; --bad-bg: #3b1212; --ok-bg: #0c3326; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--blue-d); color: #fff;
+    padding: 12px 16px calc(12px) 16px; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #9ca3af; display: inline-block; }
+  .dot.on { background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.3); }
+  .dot.live { background: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.35); }
+  main { padding: 12px 12px 90px; max-width: 720px; margin: 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { font-size: 16px; margin: 0 0 8px; }
+  .card h3 { font-size: 14px; margin: 14px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 8px; text-align: center; }
+  .stat b { display: block; font-size: 16px; }
+  .stat span { font-size: 11px; color: var(--muted); }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  button, .btn { appearance: none; border: 0; border-radius: 10px; background: var(--blue); color: #fff;
+    font: 600 14px/1 system-ui, sans-serif; padding: 0 16px; height: 42px; min-width: 96px; cursor: pointer; }
+  button:active { background: var(--blue-d); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.small { height: 34px; min-width: 72px; font-size: 13px; padding: 0 12px; }
+  button.block { width: 100%; }
+  header button { background: #fff; color: var(--blue-d); }
+  .banner { border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
+  .banner.warn { background: var(--warn-bg); } .banner.bad { background: var(--bad-bg); } .banner.ok { background: var(--ok-bg); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; font: 15px system-ui, sans-serif; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  textarea { font: 12px ui-monospace, Menlo, monospace; min-height: 260px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .item { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 10px; align-items: center; }
+  .item:first-of-type { border-top: 0; }
+  .item .grow { flex: 1; min-width: 0; }
+  .item .sym { font-weight: 700; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--bg); color: var(--muted); margin-left: 4px; }
+  .tag.live { background: var(--bad-bg); color: var(--red); font-weight: 700; }
+  .ev { font-size: 13px; padding: 7px 0; border-top: 1px solid var(--line); word-break: break-word; }
+  .ev time { color: var(--muted); font-size: 12px; margin-right: 6px; }
+  .ev.win { color: var(--green); } .ev.loss { color: var(--red); } .ev.warn, .ev.live { color: var(--amber); }
+  .ev.reject { color: var(--muted); }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav button { flex: 1; background: none; color: var(--muted); border-radius: 0; height: 58px; min-width: 0;
+    font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; }
+  nav button.on { color: var(--blue); }
+  nav svg { width: 22px; height: 22px; }
+  .hidden { display: none !important; }
+  .switch { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+  .switch:first-of-type { border-top: 0; }
+  .switch input { width: 22px; height: 22px; }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  .toast { position: fixed; left: 12px; right: 12px; bottom: 74px; background: #111827; color: #fff; padding: 12px 14px;
+    border-radius: 12px; z-index: 9; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: .95; }
+</style>
+</head>
+<body>
+<header>
+  <span id="dot" class="dot"></span>
+  <h1>Memebot</h1>
+  <button id="runBtn" class="small">Start</button>
+</header>
+
+<main>
+  <div id="banners"></div>
+
+  <!-- HOME -->
+  <section id="tab-home">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Status</h2>
+        <span id="statusText" class="muted">Paused</span>
+      </div>
+      <div id="tickInfo" class="muted" style="margin-top:6px">Press Start to begin paper trading.</div>
+      <div class="row" style="margin-top:12px">
+        <button id="killBtn" class="small">Kill switch</button>
+        <span class="muted" id="killText">Off: buying allowed</span>
+      </div>
+    </div>
+    <div id="strategyCards"></div>
+    <div class="card">
+      <h2>How to read this</h2>
+      <div class="muted">Each strategy trades its own pretend SOL. <b>PF</b> (profit factor) is total wins ÷ total losses:
+        below 1.0 means the strategy loses money. Judge a strategy only after 50+ closed trades. Paper results look
+        better than live ones, which also suffer from delays and failed transactions.</div>
+    </div>
+  </section>
+
+  <!-- POSITIONS -->
+  <section id="tab-positions" class="hidden">
+    <div class="card"><h2>Open positions</h2><div id="openList"></div></div>
+    <div class="card"><h2>Closed trades</h2><div id="closedList"></div></div>
+  </section>
+
+  <!-- ACTIVITY -->
+  <section id="tab-activity" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Activity</h2>
+        <label style="margin:0" class="row"><input type="checkbox" id="showRejects" style="width:18px;height:18px"> rejections</label></div>
+      <div id="events" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- LIVE -->
+  <section id="tab-live" class="hidden">
+    <div class="card">
+      <h2>Live trading</h2>
+      <div class="banner bad">Real money. Most memecoins go to zero, and nothing here can guarantee a profit.
+        Use a separate wallet holding only money you can afford to lose completely.</div>
+      <div class="muted">Your private key never enters this page. Phantom asks you to approve <b>every</b> buy and
+        sell, so stop losses only fire when you tap Approve.</div>
+    </div>
+    <div class="card" id="walletCard">
+      <h3>1 · Wallet</h3>
+      <div id="noWallet" class="banner warn hidden">No wallet found in this browser. Live trading only works when this
+        page is opened <b>inside the Phantom app's browser</b> (see Settings → Setup on Android).</div>
+      <div id="walletInfo" class="muted">Not connected.</div>
+      <button id="connectBtn" class="block" style="margin-top:10px">Connect wallet</button>
+    </div>
+    <div class="card">
+      <h3>2 · Strategy and limits</h3>
+      <label for="liveStrategy">Strategy to trade live</label>
+      <select id="liveStrategy"></select>
+      <div class="two">
+        <div><label>Max SOL per trade</label><input id="lrPer" type="number" step="0.01" min="0.001"></div>
+        <div><label>Max SOL at risk in total</label><input id="lrTotal" type="number" step="0.01" min="0.001"></div>
+        <div><label>Daily loss limit (SOL)</label><input id="lrDaily" type="number" step="0.01" min="0.001"></div>
+        <div><label>Max open positions</label><input id="lrOpen" type="number" step="1" min="1"></div>
+        <div><label>Max trades per day</label><input id="lrTrades" type="number" step="1" min="1"></div>
+        <div><label>SOL always kept for fees</label><input id="lrReserve" type="number" step="0.01" min="0"></div>
+      </div>
+      <button id="saveLiveBtn" class="block" style="margin-top:12px">Save limits</button>
+    </div>
+    <div class="card">
+      <h3>3 · Turn on</h3>
+      <div id="liveState" class="muted">Live trading is off.</div>
+      <label for="phrase">Type <b>I ACCEPT THE RISK</b> to turn on live trading</label>
+      <input id="phrase" autocomplete="off" autocapitalize="characters">
+      <div class="row" style="margin-top:10px">
+        <button id="armBtn">Turn on live</button>
+        <button id="disarmBtn">Turn off live</button>
+      </div>
+      <div class="muted" style="margin-top:8px">Live always starts off when you reopen the page.</div>
+    </div>
+    <div class="card" id="liveStatsCard"><h3>Live results</h3><div id="liveStats" class="muted">No live trades yet.</div></div>
+    <div class="card hidden" id="unresolvedCard">
+      <h3>Unresolved live trades</h3>
+      <div class="muted">A transaction could not be confirmed. Check the signature on solscan.io, then choose what happened.
+        Live buying stays paused until this is cleared.</div>
+      <div id="unresolvedList"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <h2>Connection check</h2>
+      <div class="muted">Tests each service the bot needs, from this phone. All five should be green before it can trade.</div>
+      <button id="checkBtn" class="block" style="margin-top:10px">Run connection check</button>
+      <div id="checkResults" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>Basics</h2>
+      <label>Solana RPC URL</label>
+      <input id="sRpc" autocomplete="off">
+      <div class="muted">The public address is often rate-limited. A free Helius or QuickNode URL works much better.</div>
+      <div class="two">
+        <div><label>Check every (seconds)</label><input id="sPoll" type="number" min="5" step="1"></div>
+        <div><label>Paper SOL per strategy</label><input id="sStart" type="number" min="0.1" step="0.1"></div>
+        <div><label>Paper SOL per trade</label><input id="sPer" type="number" min="0.01" step="0.01"></div>
+        <div><label>Paper daily loss limit</label><input id="sDaily" type="number" min="0.01" step="0.1"></div>
+      </div>
+      <h3>Strategies</h3>
+      <div id="stratToggles"></div>
+      <h3>Safety checks</h3>
+      <div class="two">
+        <div><label>Min liquidity (USD)</label><input id="sLiq" type="number" min="0" step="1000"></div>
+        <div><label>Max top-10 holders %</label><input id="sTop" type="number" min="1" max="100" step="1"></div>
+        <div><label>Max round-trip loss %</label><input id="sRt" type="number" min="1" step="0.5"></div>
+        <div><label>Max price impact %</label><input id="sImp" type="number" min="0.1" step="0.5"></div>
+      </div>
+      <label>Watchlist (token mints, one per line)</label>
+      <textarea id="sWatch" style="min-height:70px"></textarea>
+      <button id="saveSettingsBtn" class="block" style="margin-top:12px">Save settings</button>
+    </div>
+    <div class="card">
+      <h2>Advanced</h2>
+      <div class="muted">Every setting, including each strategy's entry and exit thresholds. Edit carefully.</div>
+      <textarea id="advJson" spellcheck="false" style="margin-top:8px"></textarea>
+      <button id="saveAdvBtn" class="block" style="margin-top:10px">Save advanced settings</button>
+    </div>
+    <div class="card">
+      <h2>Data</h2>
+      <div class="row">
+        <button id="csvBtn">Export trades (CSV)</button>
+        <button id="resetBtn">Reset paper results</button>
+      </div>
+      <div class="muted" style="margin-top:8px">Data is stored only in this browser on this phone. Clearing browser data deletes it.
+        Export regularly, especially live trades (UK: keep records of crypto disposals for Capital Gains Tax).</div>
+    </div>
+    <div class="card">
+      <h2>Setup on Android</h2>
+      <div class="muted">
+        <b>Paper trading:</b> open this file in Chrome and press Start. Keep the page open and the phone on charge;
+        Android pauses pages in the background, and the bot keeps the screen awake while it runs.<br><br>
+        <b>Live trading:</b> Phantom can only open web addresses, not files. Put this file online (for example
+        GitHub Pages, free), then open that address in the Phantom app: Phantom → Explore/browser tab → paste the
+        address. Paper results in Chrome and in Phantom are stored separately.
+      </div>
+    </div>
+    <div class="card">
+      <h2>About</h2>
+      <div class="muted">Memebot · released 17 December 2026<br>
+        Reads market data from DexScreener, quotes from Jupiter, token reports from RugCheck and on-chain data from your
+        Solana RPC. Nothing here is financial advice, and passing the safety checks does not make a token safe.</div>
+    </div>
+  </section>
+</main>
+
+<nav id="nav">
+  <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-tab="positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15l3-4 3 3 4-6"/></svg>Positions</button>
+  <button data-tab="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Activity</button>
+  <button data-tab="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Live</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</button>
+</nav>
+<div id="toast" class="toast"></div>
+
+<script>
+/* Memebot engine: strategies, safety checks, risk limits, paper and live execution.
+   No page/DOM code in here, so it can be tested on its own. */
+const Engine = (() => {
+  "use strict";
+  const SOL_MINT = "So11111111111111111111111111111111111111112";
+  const LAMPORTS = 1e9;
+  const RISKY_EXT = ["transferFeeConfig", "transferHook", "permanentDelegate", "nonTransferable",
+    "defaultAccountState", "confidentialTransferMint", "pausableConfig"];
+  const LIVE_PHRASE = "I ACCEPT THE RISK";
+
+  const DEFAULTS = {
+    pollSeconds: 20,
+    rpcUrl: "https://api.mainnet-beta.solana.com",
+    jupiterBase: "https://lite-api.jup.ag",
+    dexBase: "https://api.dexscreener.com",
+    rugcheckBase: "https://api.rugcheck.xyz",
+    watchlist: [],
+    maxCandidates: 90,
+    maxSafetyChecksPerTick: 8,
+    safety: {
+      minLiquidityUsd: 15000, requireNoMintAuthority: true, requireNoFreezeAuthority: true,
+      rejectRiskyExtensions: true, maxTop10Pct: 35,
+      knownPoolOwners: ["5Q544fKrFoe6tsEbD7S8EuxGTJYAKtTVhAW5Q5pge4j1"],
+      useRugcheck: true, rugcheckRequired: false, rejectRugcheckDanger: true, maxRugcheckScore: 50,
+      maxPriceImpactPct: 5, maxRoundtripLossPct: 12, cacheMinutes: 10,
+    },
+    paper: {
+      enabled: true, startingSol: 10, feePerSwapSol: 0.0006, slippageBps: 300, fallbackSlippagePct: 3,
+      risk: { maxSolPerTrade: 0.5, maxOpenPositions: 5, maxTotalExposureSol: 2.5, dailyLossLimitSol: 2,
+        maxTradesPerDay: 40, cooldownMinutes: 60, minSolReserve: 0 },
+    },
+    live: {
+      strategy: "new_launch", slippageBps: 300, priorityFeeMaxLamports: 200000, confirmTimeoutSeconds: 60,
+      risk: { maxSolPerTrade: 0.05, maxOpenPositions: 3, maxTotalExposureSol: 0.15, dailyLossLimitSol: 0.1,
+        maxTradesPerDay: 10, cooldownMinutes: 120, minSolReserve: 0.05 },
+    },
+    strategies: {
+      new_launch: { enabled: true, minAgeMin: 10, maxAgeMin: 180, minLiquidityUsd: 15000, minVolM5: 4000,
+        minBuySellM5: 1.3, minChgM5: 2, maxChgM5: 30, maxChgH1: 200,
+        takeProfitPct: 40, stopLossPct: 20, trailingStopPct: 15, maxHoldMin: 90, rugLiqDropPct: 50 },
+      momentum: { enabled: true, minAgeMin: 360, minLiquidityUsd: 50000, minVolH1: 50000, minChgH1: 8,
+        maxChgH1: 50, minChgM5: 0.5, minBuySellH1: 1.15,
+        takeProfitPct: 25, stopLossPct: 12, trailingStopPct: 10, maxHoldMin: 240, rugLiqDropPct: 50 },
+      pullback: { enabled: true, minAgeMin: 720, minLiquidityUsd: 75000, minVolH24: 250000, minChgH24: 25,
+        minChgH1: -18, maxChgH1: -6, minChgM5: 0.3,
+        takeProfitPct: 18, stopLossPct: 10, trailingStopPct: 8, maxHoldMin: 360, rugLiqDropPct: 50 },
+    },
+  };
+
+  const LABELS = { new_launch: "New launch", momentum: "Momentum", pullback: "Pullback" };
+
+  // ---------------------------------------------------------------- helpers
+  const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  function deepMerge(base, over) {
+    const out = JSON.parse(JSON.stringify(base));
+    for (const [k, v] of Object.entries(over || {})) {
+      out[k] = isObj(v) && isObj(out[k]) ? deepMerge(out[k], v) : v;
+    }
+    return out;
+  }
+  const num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+  const dayStart = (t) => t - (t % 86400);
+  const ratio = (b, s) => (s ? b / s : b ? b : 0);
+  function b64ToBytes(b64) {
+    const bin = atob(b64); const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  // ---------------------------------------------------------------- APIs
+  class Api {
+    constructor(settings, fetchFn) { this.s = settings; this.fetch = fetchFn; this.id = 0; }
+    async json(url, init, timeoutMs = 12000) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), timeoutMs);
+      try {
+        const r = await this.fetch(url, { ...(init || {}), signal: ctl.signal });
+        if (!r.ok) throw new Error(`${r.status} from ${new URL(url).host}`);
+        return await r.json();
+      } catch (e) {
+        const host = new URL(url).host;
+        if (e.name === "AbortError") throw new Error(`timeout from ${host}`);
+        const msg = e.message || String(e);
+        throw new Error(msg.includes(host) ? msg : `${/fetch/i.test(msg) ? "can't reach" : msg + " from"} ${host}`);
+      } finally { clearTimeout(timer); }
+    }
+    post(url, body) {
+      return this.json(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    }
+    async solanaMints(path) {
+      try {
+        let d = await this.json(this.s.dexBase + path);
+        if (!Array.isArray(d)) d = [d];
+        return d.filter((x) => x && x.chainId === "solana" && x.tokenAddress).map((x) => x.tokenAddress);
+      } catch { return []; }
+    }
+    async candidateMints() {
+      const lists = await Promise.all(["/token-profiles/latest/v1", "/token-boosts/latest/v1", "/token-boosts/top/v1"]
+        .map((p) => this.solanaMints(p)));
+      return [...new Set(lists.flat())];
+    }
+    async snapshots(mints) {
+      mints = [...new Set(mints)];
+      const best = {};
+      for (let i = 0; i < mints.length; i += 30) {
+        const chunk = mints.slice(i, i + 30);
+        let pairs;
+        try { pairs = await this.json(`${this.s.dexBase}/tokens/v1/solana/${chunk.join(",")}`); }
+        catch { continue; }
+        if (!Array.isArray(pairs)) pairs = (pairs && pairs.pairs) || [];
+        for (const p of pairs) {
+          const s = parsePair(p);
+          if (!s || !chunk.includes(s.mint)) continue;
+          if (!best[s.mint] || s.liquidityUsd > best[s.mint].liquidityUsd) best[s.mint] = s;
+        }
+      }
+      return best;
+    }
+    async quote(inputMint, outputMint, amountRaw, slippageBps) {
+      if (!(amountRaw > 0)) throw new Error("quote amount must be positive");
+      const q = await this.json(`${this.s.jupiterBase}/swap/v1/quote?inputMint=${inputMint}&outputMint=${outputMint}` +
+        `&amount=${Math.floor(amountRaw)}&slippageBps=${Math.floor(slippageBps)}`);
+      if (!q || q.outAmount === undefined) throw new Error("no route");
+      return q;
+    }
+    async swapTx(quote, userPublicKey, maxLamports) {
+      const r = await this.post(`${this.s.jupiterBase}/swap/v1/swap`, {
+        quoteResponse: quote, userPublicKey, wrapAndUnwrapSol: true, dynamicComputeUnitLimit: true,
+        prioritizationFeeLamports: { priorityLevelWithMaxLamports: { maxLamports: Math.floor(maxLamports), priorityLevel: "high" } },
+      });
+      if (!r || !r.swapTransaction) throw new Error("swap build failed");
+      return r.swapTransaction;
+    }
+    async rugcheck(mint) {
+      try { return await this.json(`${this.s.rugcheckBase}/v1/tokens/${mint}/report/summary`); } catch { return null; }
+    }
+    async rpc(method, params) {
+      const r = await this.post(this.s.rpcUrl, { jsonrpc: "2.0", id: ++this.id, method, params });
+      if (r.error) throw new Error(`rpc ${method}: ${r.error.message || JSON.stringify(r.error)}`);
+      return r.result;
+    }
+    async mintInfo(mint) {
+      const r = await this.rpc("getAccountInfo", [mint, { encoding: "jsonParsed", commitment: "confirmed" }]);
+      const v = r && r.value;
+      if (!v) throw new Error("mint not found");
+      const info = (v.data && v.data.parsed && v.data.parsed.info) || {};
+      return { program: (v.data && v.data.program) || "", decimals: num(info.decimals), supply: num(info.supply),
+        mintAuthority: info.mintAuthority || null, freezeAuthority: info.freezeAuthority || null,
+        extensions: (info.extensions || []).map((e) => e.extension) };
+    }
+    async largest(mint) {
+      const r = await this.rpc("getTokenLargestAccounts", [mint, { commitment: "confirmed" }]);
+      return ((r && r.value) || []).map((a) => [a.address, num(a.amount)]);
+    }
+    async owners(addresses) {
+      if (!addresses.length) return {};
+      const r = await this.rpc("getMultipleAccounts", [addresses, { encoding: "jsonParsed" }]);
+      const out = {};
+      ((r && r.value) || []).forEach((acc, i) => {
+        try { out[addresses[i]] = acc.data.parsed.info.owner; } catch { /* not parsed */ }
+      });
+      return out;
+    }
+    async solBalance(pubkey) {
+      const r = await this.rpc("getBalance", [pubkey, { commitment: "confirmed" }]);
+      return num(r && r.value);
+    }
+    async tokenBalance(owner, mint) {
+      const r = await this.rpc("getTokenAccountsByOwner", [owner, { mint }, { encoding: "jsonParsed", commitment: "confirmed" }]);
+      let total = 0;
+      for (const a of (r && r.value) || []) {
+        try { total += num(a.account.data.parsed.info.tokenAmount.amount); } catch { /* skip */ }
+      }
+      return total;
+    }
+    async waitConfirm(sig, timeoutSec, sleep) {
+      const end = Date.now() + timeoutSec * 1000;
+      while (Date.now() < end) {
+        try {
+          const r = await this.rpc("getSignatureStatuses", [[sig], { searchTransactionHistory: false }]);
+          const st = r && r.value && r.value[0];
+          if (st) {
+            if (st.err) return { confirmed: false, err: JSON.stringify(st.err) };
+            if (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized") return { confirmed: true };
+          }
+        } catch { /* retry */ }
+        await sleep(2000);
+      }
+      return { confirmed: false, err: "timeout" };
+    }
+  }
+
+  function parsePair(p) {
+    if (!p || p.chainId !== "solana") return null;
+    if (!p.quoteToken || p.quoteToken.address !== SOL_MINT) return null;
+    const price = num(p.priceNative);
+    if (price <= 0) return null;
+    const t = p.txns || {}, v = p.volume || {}, c = p.priceChange || {}, b = p.baseToken || {};
+    return {
+      mint: b.address || "", symbol: b.symbol || "?", pair: p.pairAddress || "", dex: p.dexId || "",
+      price, priceUsd: num(p.priceUsd), liquidityUsd: num(p.liquidity && p.liquidity.usd), fdv: num(p.fdv),
+      volM5: num(v.m5), volH1: num(v.h1), volH24: num(v.h24),
+      chgM5: num(c.m5), chgH1: num(c.h1), chgH24: num(c.h24),
+      buysM5: num((t.m5 || {}).buys), sellsM5: num((t.m5 || {}).sells),
+      buysH1: num((t.h1 || {}).buys), sellsH1: num((t.h1 || {}).sells),
+      createdAt: p.pairCreatedAt ? num(p.pairCreatedAt) / 1000 : 0,
+    };
+  }
+  const ageMin = (s, now) => (s.createdAt ? (now - s.createdAt) / 60 : Infinity);
+
+  // ---------------------------------------------------------------- strategies
+  const STRATEGIES = {
+    new_launch(s, p, now) {
+      const age = ageMin(s, now);
+      if (age < p.minAgeMin || age > p.maxAgeMin) return null;
+      if (s.liquidityUsd < p.minLiquidityUsd || s.volM5 < p.minVolM5) return null;
+      const r = ratio(s.buysM5, s.sellsM5);
+      if (r < p.minBuySellM5 || s.chgM5 < p.minChgM5 || s.chgM5 > p.maxChgM5 || s.chgH1 > p.maxChgH1) return null;
+      return `age ${age.toFixed(0)}m, 5m vol $${Math.round(s.volM5).toLocaleString()}, buy/sell ${r.toFixed(2)}, 5m ${s.chgM5.toFixed(1)}%`;
+    },
+    momentum(s, p, now) {
+      if (ageMin(s, now) < p.minAgeMin) return null;
+      if (s.liquidityUsd < p.minLiquidityUsd || s.volH1 < p.minVolH1) return null;
+      if (s.chgH1 < p.minChgH1 || s.chgH1 > p.maxChgH1 || s.chgM5 < p.minChgM5) return null;
+      const r = ratio(s.buysH1, s.sellsH1);
+      if (r < p.minBuySellH1) return null;
+      return `1h ${s.chgH1.toFixed(1)}% on $${Math.round(s.volH1).toLocaleString()}, buy/sell ${r.toFixed(2)}`;
+    },
+    pullback(s, p, now) {
+      if (ageMin(s, now) < p.minAgeMin) return null;
+      if (s.liquidityUsd < p.minLiquidityUsd || s.volH24 < p.minVolH24 || s.chgH24 < p.minChgH24) return null;
+      if (s.chgH1 < p.minChgH1 || s.chgH1 > p.maxChgH1 || s.chgM5 < p.minChgM5) return null;
+      return `24h ${s.chgH24.toFixed(0)}%, 1h dip ${s.chgH1.toFixed(1)}%, 5m ${s.chgM5.toFixed(1)}%`;
+    },
+  };
+
+  function checkExit(pos, snap, p, now) {
+    const price = snap.price;
+    const chg = 100 * (price / pos.entryPrice - 1);
+    if (pos.entryLiq && snap.liquidityUsd < pos.entryLiq * (1 - p.rugLiqDropPct / 100))
+      return `liquidity pulled ($${Math.round(snap.liquidityUsd).toLocaleString()} vs $${Math.round(pos.entryLiq).toLocaleString()} at entry)`;
+    if (chg <= -p.stopLossPct) return `stop loss (${chg.toFixed(1)}%)`;
+    if (chg >= p.takeProfitPct) return `take profit (+${chg.toFixed(1)}%)`;
+    const peakGain = 100 * (pos.peak / pos.entryPrice - 1);
+    if (peakGain >= p.trailingStopPct) {
+      const dd = 100 * (1 - price / pos.peak);
+      if (dd >= p.trailingStopPct) return `trailing stop (${dd.toFixed(1)}% off peak, ${chg >= 0 ? "+" : ""}${chg.toFixed(1)}% overall)`;
+    }
+    if ((now - pos.openedAt) / 60 >= p.maxHoldMin) return `max hold time (${chg >= 0 ? "+" : ""}${chg.toFixed(1)}%)`;
+    return null;
+  }
+
+  // ---------------------------------------------------------------- state
+  function freshState(settings) {
+    return { settings: deepMerge(DEFAULTS, settings || {}), accounts: {}, positions: [], events: [], kill: false, nextId: 1 };
+  }
+
+  // ---------------------------------------------------------------- engine
+  class Bot {
+    constructor(opts) {
+      this.storage = opts.storage || null;
+      this.key = opts.key || "memebot_state";
+      this.fetch = opts.fetch;
+      this.clock = opts.clock || (() => Date.now() / 1000);
+      this.sleep = opts.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+      this.onChange = opts.onChange || (() => {});
+      this.state = this.load();
+      this.safetyCache = {};
+      this.running = false;
+      this.timer = null;
+      this.lastTick = null;
+      this.tickBusy = false;
+      this.wallet = null; // { provider, web3, pubkey }
+      this.liveArmed = false; // never persisted: re-arm each session
+      this.liveBusy = null; // description of the live action awaiting approval/confirmation
+      this.liveHalt = null;
+      this.liveBalance = null;
+      this.api = new Api(this.state.settings, this.fetch);
+    }
+
+    // persistence -----------------------------------------------------
+    load() {
+      try {
+        const raw = this.storage && this.storage.getItem(this.key);
+        if (raw) {
+          const st = JSON.parse(raw);
+          st.settings = deepMerge(DEFAULTS, st.settings || {});
+          return { ...freshState(), ...st };
+        }
+      } catch { /* corrupted: start fresh */ }
+      return freshState();
+    }
+    save() {
+      try { this.storage && this.storage.setItem(this.key, JSON.stringify(this.state)); } catch { /* full or blocked */ }
+      this.onChange();
+    }
+    updateSettings(newSettings) {
+      this.state.settings = deepMerge(DEFAULTS, newSettings);
+      this.api = new Api(this.state.settings, this.fetch);
+      this.safetyCache = {};
+      this.save();
+    }
+    resetPaper() {
+      this.state.positions = this.state.positions.filter((p) => p.mode === "live");
+      for (const k of Object.keys(this.state.accounts)) if (k.startsWith("paper:")) delete this.state.accounts[k];
+      this.log("info", "Paper results reset");
+      this.save();
+    }
+    log(level, msg) {
+      this.state.events.unshift({ t: this.clock(), level, msg });
+      if (this.state.events.length > 400) this.state.events.length = 400;
+    }
+
+    // accounts --------------------------------------------------------
+    account(name) {
+      if (!this.state.accounts[name]) {
+        const start = this.state.settings.paper.startingSol;
+        this.state.accounts[name] = { cash: start, start };
+      }
+      return this.state.accounts[name];
+    }
+    open(account) { return this.state.positions.filter((p) => p.status === "open" && (!account || p.account === account)); }
+    closed(account) { return this.state.positions.filter((p) => p.status === "closed" && (!account || p.account === account)); }
+    unresolved() { return this.state.positions.filter((p) => p.status === "unknown"); }
+
+    stats(account) {
+      const cl = this.closed(account), op = this.open(account);
+      const pnls = cl.map((p) => p.pnl);
+      const wins = pnls.filter((x) => x > 0), losses = pnls.filter((x) => x <= 0);
+      const gw = wins.reduce((a, b) => a + b, 0), gl = -losses.reduce((a, b) => a + b, 0);
+      const acc = this.state.accounts[account];
+      return {
+        closed: cl.length, open: op.length, winRate: pnls.length ? (100 * wins.length) / pnls.length : 0,
+        total: pnls.reduce((a, b) => a + b, 0), pf: gl ? gw / gl : gw ? Infinity : 0,
+        inPositions: op.reduce((a, p) => a + p.size, 0), cash: acc ? acc.cash : null, start: acc ? acc.start : null,
+      };
+    }
+
+    // risk ------------------------------------------------------------
+    halted(account, limits) {
+      if (this.state.kill) return "kill switch is on";
+      if (account === "live" && this.liveHalt) return this.liveHalt;
+      const today = dayStart(this.clock());
+      const lost = -this.closed(account).filter((p) => p.closedAt >= today).reduce((a, p) => a + p.pnl, 0);
+      if (lost >= limits.dailyLossLimitSol) return `daily loss limit hit (${lost.toFixed(4)} SOL today)`;
+      const trades = this.state.positions.filter((p) => p.account === account && p.openedAt >= today).length;
+      if (trades >= limits.maxTradesPerDay) return "max trades per day reached";
+      return null;
+    }
+    canOpen(account, limits, mint, available) {
+      const h = this.halted(account, limits);
+      if (h) return { ok: false, reason: h };
+      const op = this.open(account);
+      if (op.some((p) => p.mint === mint)) return { ok: false, reason: "already holding" };
+      if (account === "live" && this.unresolved().length) return { ok: false, reason: "unresolved live trade" };
+      if (op.length >= limits.maxOpenPositions) return { ok: false, reason: "max open positions" };
+      const last = Math.max(0, ...this.closed(account).filter((p) => p.mint === mint).map((p) => p.closedAt));
+      if (last && this.clock() - last < limits.cooldownMinutes * 60) return { ok: false, reason: "cooldown" };
+      const exposure = op.reduce((a, p) => a + p.size, 0);
+      const size = Math.min(limits.maxSolPerTrade, limits.maxTotalExposureSol - exposure, available - limits.minSolReserve);
+      if (!(size > 0) || size < limits.maxSolPerTrade * 0.5) return { ok: false, reason: "not enough room" };
+      return { ok: true, size: Math.round(size * 1e6) / 1e6 };
+    }
+
+    // safety ----------------------------------------------------------
+    async safety(snap, tradeSol, slippageBps) {
+      const c = this.state.settings.safety;
+      const hit = this.safetyCache[snap.mint];
+      if (hit && this.clock() - hit.at < (hit.error ? 120 : c.cacheMinutes * 60)) return { ...hit, fresh: false };
+      let res;
+      try { res = await this.runSafety(snap, tradeSol, slippageBps, c); }
+      catch (e) { res = { ok: false, error: true, reasons: [`check error: ${e.message || e}`], details: {} }; }
+      res.at = this.clock();
+      this.safetyCache[snap.mint] = res;
+      return { ...res, fresh: true };
+    }
+    async runSafety(snap, tradeSol, slippageBps, c) {
+      const d = {};
+      const fail = (r) => ({ ok: false, reasons: [r], details: d });
+      if (snap.liquidityUsd < c.minLiquidityUsd) return fail(`liquidity $${Math.round(snap.liquidityUsd).toLocaleString()} too low`);
+      const info = await this.api.mintInfo(snap.mint);
+      d.decimals = info.decimals;
+      if (c.requireNoMintAuthority && info.mintAuthority) return fail("mint authority still active (supply can be inflated)");
+      if (c.requireNoFreezeAuthority && info.freezeAuthority) return fail("freeze authority active (your tokens can be frozen)");
+      if (c.rejectRiskyExtensions) {
+        const bad = info.extensions.filter((e) => RISKY_EXT.includes(e));
+        if (bad.length) return fail(`risky token-2022 extensions: ${bad.join(", ")}`);
+      }
+      let largest = null;
+      try { largest = (await this.api.largest(snap.mint)).slice(0, 20); }
+      catch (e) {
+        // Some RPCs refuse this for tokens with huge numbers of holders; such tokens are widely held anyway.
+        if (!/too many accounts/i.test(e.message || "")) throw e;
+        d.top10Pct = "skipped (too many holders to list)";
+      }
+      if (largest) {
+        const owners = await this.api.owners(largest.map((a) => a[0]));
+        const excluded = new Set([...(c.knownPoolOwners || []), snap.pair]);
+        const holders = largest.filter(([a]) => !excluded.has(owners[a]) && a !== snap.pair).map((x) => x[1]).sort((a, b) => b - a);
+        const top10 = holders.slice(0, 10).reduce((a, b) => a + b, 0);
+        d.top10Pct = info.supply ? (100 * top10) / info.supply : 100;
+        if (d.top10Pct > c.maxTop10Pct) return fail(`top-10 holders own ${d.top10Pct.toFixed(1)}%`);
+      }
+      if (c.useRugcheck) {
+        const rep = await this.api.rugcheck(snap.mint);
+        if (!rep) { if (c.rugcheckRequired) return fail("rugcheck unavailable"); d.rugcheck = "unavailable"; }
+        else {
+          const danger = (rep.risks || []).filter((r) => r.level === "danger").map((r) => r.name || "?");
+          d.rugcheckScore = rep.score_normalised;
+          if (c.rejectRugcheckDanger && danger.length) return fail(`rugcheck danger: ${danger.join(", ")}`);
+          if (c.maxRugcheckScore != null && rep.score_normalised != null && rep.score_normalised > c.maxRugcheckScore)
+            return fail(`rugcheck score ${rep.score_normalised}`);
+        }
+      }
+      const lamports = Math.floor(tradeSol * LAMPORTS);
+      const bq = await this.api.quote(SOL_MINT, snap.mint, lamports, slippageBps);
+      d.impactPct = Math.abs(num(bq.priceImpactPct)) * 100;
+      if (d.impactPct > c.maxPriceImpactPct) return fail(`buy price impact ${d.impactPct.toFixed(2)}% too high`);
+      let sq;
+      try { sq = await this.api.quote(snap.mint, SOL_MINT, num(bq.outAmount), slippageBps); }
+      catch (e) { return fail(`no sell route (possible honeypot)`); }
+      d.roundtripLossPct = 100 * (1 - num(sq.outAmount) / lamports);
+      if (d.roundtripLossPct > c.maxRoundtripLossPct) return fail(`round-trip loss ${d.roundtripLossPct.toFixed(1)}% (tax or thin liquidity)`);
+      return { ok: true, reasons: [], details: d };
+    }
+
+    // paper execution ------------------------------------------------
+    async paperBuy(snap, sol, decimals) {
+      const p = this.state.settings.paper;
+      const spend = sol - p.feePerSwapSol;
+      if (spend <= 0) return { ok: false, error: "trade smaller than fee" };
+      let tokens = null;
+      try { tokens = num((await this.api.quote(SOL_MINT, snap.mint, Math.floor(spend * LAMPORTS), p.slippageBps)).outAmount); }
+      catch { /* fallback below */ }
+      if (!tokens) tokens = Math.floor((spend / snap.price) * (1 - p.fallbackSlippagePct / 100) * 10 ** decimals);
+      if (!(tokens > 0)) return { ok: false, error: "zero tokens" };
+      return { ok: true, sol, tokens, price: sol / (tokens / 10 ** decimals) };
+    }
+    async paperSell(pos, snap) {
+      const p = this.state.settings.paper;
+      let got = null;
+      try { got = num((await this.api.quote(pos.mint, SOL_MINT, pos.tokens, p.slippageBps)).outAmount) / LAMPORTS; }
+      catch { /* fallback */ }
+      if (got === null) {
+        if (!snap) return { ok: false, error: "no price available" };
+        got = (pos.tokens / 10 ** pos.decimals) * snap.price * (1 - p.fallbackSlippagePct / 100);
+      }
+      const net = Math.max(got - p.feePerSwapSol, 0);
+      return { ok: true, sol: net, tokens: pos.tokens, price: net / (pos.tokens / 10 ** pos.decimals) };
+    }
+
+    // live execution (wallet approves every transaction) -------------
+    async liveSwap(inputMint, outputMint, amountRaw, tokenMint) {
+      const L = this.state.settings.live;
+      const { provider, web3, pubkey } = this.wallet;
+      const preSol = await this.api.solBalance(pubkey);
+      const preTok = await this.api.tokenBalance(pubkey, tokenMint);
+      let sig;
+      try {
+        const q = await this.api.quote(inputMint, outputMint, amountRaw, L.slippageBps);
+        const b64 = await this.api.swapTx(q, pubkey, L.priorityFeeMaxLamports);
+        const tx = web3.VersionedTransaction.deserialize(b64ToBytes(b64));
+        const res = await provider.signAndSendTransaction(tx);
+        sig = (res && res.signature) || res;
+        if (typeof sig !== "string") sig = String(sig);
+      } catch (e) {
+        const msg = (e && e.message) || String(e);
+        if ((e && e.code === 4001) || /reject|declin|cancel/i.test(msg)) return { ok: false, declined: true, error: "declined in wallet" };
+        return { ok: false, error: `not sent: ${msg}` };
+      }
+      const conf = await this.api.waitConfirm(sig, L.confirmTimeoutSeconds, this.sleep);
+      const postSol = await this.api.solBalance(pubkey);
+      const postTok = await this.api.tokenBalance(pubkey, tokenMint);
+      const tokDelta = postTok - preTok;
+      if (!conf.confirmed) {
+        if (conf.err === "timeout" && tokDelta !== 0) { /* landed after all */ }
+        else if (conf.err === "timeout") return { ok: false, sig, uncertain: true, error: "confirmation timeout" };
+        else return { ok: false, sig, error: `transaction failed: ${conf.err}` };
+      }
+      this.liveBalance = postSol / LAMPORTS;
+      return { ok: true, sig, sol: Math.abs(postSol - preSol) / LAMPORTS, tokens: Math.abs(tokDelta) };
+    }
+    async liveBuy(snap, sol, decimals) {
+      const f = await this.liveSwap(SOL_MINT, snap.mint, Math.floor(sol * LAMPORTS), snap.mint);
+      if (f.ok && f.tokens > 0) f.price = f.sol / (f.tokens / 10 ** decimals);
+      else if (f.ok) Object.assign(f, { ok: false, uncertain: true, error: "confirmed but no tokens received" });
+      return f;
+    }
+    async liveSell(pos) {
+      const held = await this.api.tokenBalance(this.wallet.pubkey, pos.mint);
+      if (held <= 0) return { ok: false, error: "wallet holds none of this token" };
+      const f = await this.liveSwap(pos.mint, SOL_MINT, held, pos.mint);
+      if (f.ok) f.price = f.sol / (f.tokens / 10 ** pos.decimals);
+      return f;
+    }
+    liveReady() { return !!(this.liveArmed && this.wallet); }
+
+    // wallet ------------------------------------------------------------
+    async connectWallet(provider, web3) {
+      if (!provider) throw new Error("No Solana wallet found. Open this page inside the Phantom app's browser.");
+      const res = await provider.connect();
+      const pk = (res && res.publicKey) || provider.publicKey;
+      this.wallet = { provider, web3, pubkey: pk.toString() };
+      this.liveBalance = (await this.api.solBalance(this.wallet.pubkey)) / LAMPORTS;
+      this.log("info", `Wallet connected: ${this.wallet.pubkey}`);
+      this.save();
+      return this.wallet.pubkey;
+    }
+    armLive(phrase) {
+      if (phrase.trim().toUpperCase() !== LIVE_PHRASE) throw new Error(`Type ${LIVE_PHRASE} exactly to enable live trading.`);
+      if (!this.wallet) throw new Error("Connect your wallet first.");
+      const r = this.state.settings.live.risk;
+      if (r.maxSolPerTrade > r.maxTotalExposureSol) throw new Error("Max per trade cannot exceed max total at risk.");
+      if (!this.state.settings.strategies[this.state.settings.live.strategy]?.enabled) throw new Error("Live strategy must be enabled.");
+      this.liveArmed = true;
+      this.log("warn", `LIVE trading armed: ${LABELS[this.state.settings.live.strategy]}, max ${r.maxSolPerTrade} SOL/trade`);
+      this.save();
+    }
+    disarmLive(reason) {
+      this.liveArmed = false;
+      this.log("warn", `Live trading off${reason ? ": " + reason : ""}`);
+      this.save();
+    }
+    resolveUnknown(id, how, receivedSol) {
+      const pos = this.state.positions.find((p) => p.id === id);
+      if (!pos) return;
+      const wasSell = !!pos.sellAttempted;
+      if (how === "hold") { pos.status = "open"; delete pos.sellAttempted; }
+      else if (!wasSell) this.state.positions = this.state.positions.filter((p) => p.id !== id);
+      else {
+        const got = Math.max(0, Number(receivedSol) || 0);
+        Object.assign(pos, { status: "closed", closedAt: this.clock(), proceeds: got, pnl: got - pos.size,
+          exitPrice: pos.tokens ? got / (pos.tokens / 10 ** pos.decimals) : 0, exitReason: "sold (confirmed by you)" });
+      }
+      if (!this.unresolved().length) this.liveHalt = null;
+      this.log("info", `Unresolved trade ${pos.symbol}: ${how === "hold" ? "still held" : wasSell ? "marked sold" : "removed (buy never landed)"}`);
+      this.save();
+    }
+
+    // connection check ------------------------------------------------
+    async connectionCheck() {
+      const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+      const host = (u) => { try { return new URL(u).host; } catch { return u; } };
+      const s = this.state.settings;
+      const tests = [
+        ["Market data (DexScreener)", host(s.dexBase), async () => {
+          const d = await this.api.json(`${s.dexBase}/token-profiles/latest/v1`);
+          return `${(Array.isArray(d) ? d : [d]).length} tokens listed`; }],
+        ["Solana RPC", host(s.rpcUrl), async () => {
+          const m = await this.api.mintInfo(USDC); return `token lookups work (USDC decimals ${m.decimals})`; }],
+        ["Holder lookups (RPC)", host(s.rpcUrl), async () => {
+          // Ask about a token whose holders this RPC can list; fall back gracefully on very large tokens.
+          let mint = USDC;
+          try {
+            const feed = await this.api.candidateMints();
+            if (feed.length) mint = feed[0];
+          } catch { /* use USDC */ }
+          try { const l = await this.api.largest(mint); return `${l.length} holders returned`; }
+          catch (e) {
+            if (/too many accounts/i.test(e.message || "")) return "works (very large tokens are skipped automatically)";
+            throw e;
+          } }],
+        ["Swap quotes (Jupiter)", host(s.jupiterBase), async () => {
+          const q = await this.api.quote(SOL_MINT, USDC, 10_000_000, 50);
+          return `0.01 SOL ≈ ${(num(q.outAmount) / 1e6).toFixed(2)} USDC`; }],
+        ["Token reports (RugCheck)", host(s.rugcheckBase), async () => {
+          const r = await this.api.json(`${s.rugcheckBase}/v1/tokens/${USDC}/report/summary`);
+          return r ? "reports available" : "empty reply"; }],
+      ];
+      const out = [];
+      for (const [name, h, fn] of tests) {
+        try { out.push({ name, host: h, ok: true, detail: await fn() }); }
+        catch (e) { out.push({ name, host: h, ok: false, detail: e.message || String(e) }); }
+      }
+      this.log("info", "Connection check: " + out.map((r) => `${r.name} ${r.ok ? "OK" : "FAILED"}`).join(", "));
+      this.save();
+      return out;
+    }
+
+    // trading loop ------------------------------------------------------
+    async tick() {
+      if (this.tickBusy) return null;
+      this.tickBusy = true;
+      const st = { candidates: 0, signals: 0, buys: 0, sells: 0, rejected: 0 };
+      try {
+        const s = this.state.settings, now = this.clock();
+        const held = this.open().map((p) => p.mint);
+        const feed = (await this.api.candidateMints()).slice(0, s.maxCandidates);
+        const snaps = await this.api.snapshots([...feed, ...(s.watchlist || []), ...held]);
+        st.candidates = Object.keys(snaps).length;
+        this.lastSnaps = snaps;
+
+        for (const pos of this.open()) {
+          const snap = snaps[pos.mint];
+          if (!snap) continue;
+          pos.peak = Math.max(pos.peak, snap.price);
+          pos.lastPrice = snap.price;
+          const p = s.strategies[pos.strategy];
+          if (!p) continue;
+          const why = checkExit(pos, snap, p, now);
+          if (why) {
+            if (pos.mode === "live") this.startLive(() => this.closePosition(pos.id, why, snap), `SELL ${pos.symbol}`);
+            else if (await this.closePosition(pos.id, why, snap)) st.sells++;
+          }
+        }
+
+        if (!this.state.kill) {
+          let checks = 0;
+          for (const snap of Object.values(snaps)) {
+            for (const [name, p] of Object.entries(s.strategies)) {
+              if (!p.enabled || !STRATEGIES[name]) continue;
+              const why = STRATEGIES[name](snap, p, now);
+              if (!why) continue;
+              st.signals++;
+              if (s.paper.enabled && checks < s.maxSafetyChecksPerTick) {
+                const r = await this.tryBuy("paper", name, snap, why, st);
+                if (r === "checked") checks++;
+              }
+              if (this.liveReady() && name === s.live.strategy && !this.liveBusy) {
+                await this.tryBuy("live", name, snap, why, st);
+              }
+            }
+          }
+        }
+        this.lastTick = { at: now, ...st };
+      } catch (e) {
+        this.log("warn", `Tick failed: ${e.message || e}`);
+      } finally {
+        this.tickBusy = false;
+        this.save();
+      }
+      return st;
+    }
+
+    startLive(fn, label) {
+      if (this.liveBusy) return false;
+      this.liveBusy = label;
+      this.onChange();
+      Promise.resolve().then(fn).catch((e) => this.log("warn", `Live action error: ${e.message || e}`))
+        .finally(() => { this.liveBusy = null; this.save(); });
+      return true;
+    }
+
+    async tryBuy(mode, strategy, snap, why, st) {
+      const s = this.state.settings;
+      let account, limits, available, slip;
+      if (mode === "paper") {
+        account = `paper:${strategy}`; limits = s.paper.risk; available = this.account(account).cash; slip = s.paper.slippageBps;
+      } else {
+        account = "live"; limits = s.live.risk; slip = s.live.slippageBps;
+        try { available = (await this.api.solBalance(this.wallet.pubkey)) / LAMPORTS; this.liveBalance = available; }
+        catch { return "skip"; }
+      }
+      const dec = this.canOpen(account, limits, snap.mint, available);
+      if (!dec.ok) return "skip";
+      const safe = await this.safety(snap, dec.size, slip);
+      if (!safe.ok) { st.rejected++; if (safe.fresh) this.log(safe.error ? "warn" : "reject", `${snap.symbol} [${LABELS[strategy]}]: ${safe.reasons.join("; ")}`); return "checked"; }
+      if (mode === "paper") {
+        const f = await this.paperBuy(snap, dec.size, safe.details.decimals);
+        if (!f.ok) { this.log("warn", `Paper buy failed ${snap.symbol}: ${f.error}`); return "checked"; }
+        this.addPosition({ account, mode, strategy, snap, fill: f, decimals: safe.details.decimals, why });
+        this.account(account).cash -= f.sol;
+        st.buys++;
+        return "checked";
+      }
+      this.startLive(async () => {
+        const f = await this.liveBuy(snap, dec.size, safe.details.decimals);
+        if (!f.ok) {
+          this.log("warn", `LIVE buy ${snap.symbol} not done: ${f.error}`);
+          if (f.uncertain) {
+            this.addPosition({ account, mode, strategy, snap, fill: { sol: dec.size, tokens: 0, price: snap.price, sig: f.sig },
+              decimals: safe.details.decimals, why, status: "unknown" });
+            this.liveHalt = "a live buy could not be confirmed; check your wallet";
+          }
+          return;
+        }
+        this.addPosition({ account, mode, strategy, snap, fill: f, decimals: safe.details.decimals, why });
+      }, `BUY ${snap.symbol}`);
+      return "checked";
+    }
+
+    addPosition({ account, mode, strategy, snap, fill, decimals, why, status }) {
+      const pos = {
+        id: this.state.nextId++, account, mode, strategy, mint: snap.mint, symbol: snap.symbol, status: status || "open",
+        openedAt: this.clock(), entryPrice: fill.price, size: fill.sol, tokens: fill.tokens, decimals,
+        entryLiq: snap.liquidityUsd, peak: fill.price, lastPrice: snap.price, entrySig: fill.sig || null, why,
+      };
+      this.state.positions.push(pos);
+      this.log(mode === "live" ? "live" : "buy",
+        `${mode === "live" ? "LIVE " : ""}BUY ${pos.symbol} [${LABELS[strategy]}] ${fill.sol.toFixed(4)} SOL - ${why}`);
+      return pos;
+    }
+
+    async closePosition(id, reason, snap) {
+      const pos = this.state.positions.find((p) => p.id === id);
+      if (!pos || pos.status !== "open") return false;
+      const f = pos.mode === "live" ? await this.liveSell(pos) : await this.paperSell(pos, snap || (this.lastSnaps || {})[pos.mint]);
+      if (!f.ok) {
+        this.log("warn", `${pos.mode === "live" ? "LIVE " : ""}sell ${pos.symbol} not done: ${f.error}`);
+        if (f.uncertain) { pos.status = "unknown"; pos.sellAttempted = true; pos.exitSig = f.sig || null; this.liveHalt = "a live sell could not be confirmed; check your wallet"; }
+        this.save();
+        return false;
+      }
+      Object.assign(pos, { status: "closed", closedAt: this.clock(), exitPrice: f.price, proceeds: f.sol,
+        pnl: f.sol - pos.size, exitReason: reason, exitSig: f.sig || null });
+      if (pos.mode === "paper") this.account(pos.account).cash += f.sol;
+      this.log(pos.pnl >= 0 ? "win" : "loss",
+        `${pos.mode === "live" ? "LIVE " : ""}SELL ${pos.symbol} [${LABELS[pos.strategy]}] ${reason} → ${pos.pnl >= 0 ? "+" : ""}${pos.pnl.toFixed(4)} SOL`);
+      this.save();
+      return true;
+    }
+
+    manualClose(id) {
+      const pos = this.state.positions.find((p) => p.id === id);
+      if (!pos) return;
+      if (pos.mode === "live") {
+        if (!this.wallet) throw new Error("Connect your wallet to sell a live position.");
+        if (!this.startLive(() => this.closePosition(id, "manual sell"), `SELL ${pos.symbol}`))
+          throw new Error("Another live transaction is waiting; finish it first.");
+        return;
+      }
+      return this.closePosition(id, "manual sell");
+    }
+
+    start() {
+      if (this.running) return;
+      this.running = true;
+      this.log("info", "Bot started");
+      const loop = async () => {
+        if (!this.running) return;
+        await this.tick();
+        if (this.running) this.timer = setTimeout(loop, Math.max(5, this.state.settings.pollSeconds) * 1000);
+      };
+      loop();
+    }
+    stop() {
+      this.running = false;
+      clearTimeout(this.timer);
+      this.log("info", "Bot paused");
+      this.save();
+    }
+    setKill(on) {
+      this.state.kill = on;
+      this.log("warn", on ? "Kill switch ON: no new buys" : "Kill switch OFF");
+      this.save();
+    }
+
+    csv() {
+      const f = ["id", "account", "mode", "strategy", "symbol", "mint", "status", "openedAt", "closedAt", "size",
+        "proceeds", "pnl", "entryPrice", "exitPrice", "exitReason", "entrySig", "exitSig"];
+      const esc = (v) => (v === undefined || v === null ? "" : `"${String(v).replace(/"/g, '""')}"`);
+      const iso = (t) => (t ? new Date(t * 1000).toISOString() : "");
+      return [f.join(","), ...this.state.positions.map((p) =>
+        f.map((k) => esc(k === "openedAt" || k === "closedAt" ? iso(p[k]) : p[k])).join(","))].join("\n");
+    }
+  }
+
+  return { Bot, Api, DEFAULTS, LABELS, STRATEGIES, LIVE_PHRASE, SOL_MINT, LAMPORTS, parsePair, checkExit, deepMerge };
+})();
+if (typeof module !== "undefined") module.exports = Engine;
+
+</script>
+<script>
+(() => {
+  "use strict";
+  const E = Engine;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const sol = (x, d = 4) => (x >= 0 ? "+" : "") + Number(x).toFixed(d);
+  const cls = (x) => (x > 0 ? "pos" : x < 0 ? "neg" : "");
+  const when = (t) => {
+    const d = new Date(t * 1000);
+    return d.toLocaleDateString([], { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
+  const short = (s) => (s && s.length > 12 ? s.slice(0, 4) + "…" + s.slice(-4) : s || "");
+  const WEB3_URL = "https://cdn.jsdelivr.net/npm/@solana/web3.js@1.98.0/lib/index.iife.min.js";
+
+  let render = () => {};
+  const bot = new E.Bot({
+    storage: window.localStorage, key: "memebot_state", fetch: (...a) => window.fetch(...a),
+    onChange: () => render(),
+  });
+  window.__bot = bot; // for testing
+
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+  const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message || String(e)); } };
+
+  // ------------------------------------------------------------------ tabs
+  let tab = "home";
+  $("nav").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]");
+    if (!b) return;
+    tab = b.dataset.tab;
+    document.querySelectorAll("#nav button").forEach((x) => x.classList.toggle("on", x === b));
+    document.querySelectorAll("main > section").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + tab));
+    if (tab === "settings") fillSettings();
+    if (tab === "live") fillLive();
+    render();
+    window.scrollTo(0, 0);
+  });
+
+  // ------------------------------------------------------------------ wake lock
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && "wakeLock" in navigator && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => { wakeLock = null; });
+      } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch { /* not supported or denied */ }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && bot.running) keepAwake(true); });
+
+  // ------------------------------------------------------------------ controls
+  $("runBtn").onclick = () => {
+    if (bot.running) { bot.stop(); keepAwake(false); } else { bot.start(); keepAwake(true); }
+    render();
+  };
+  $("killBtn").onclick = () => { bot.setKill(!bot.state.kill); };
+  $("showRejects").onchange = () => render();
+
+  document.addEventListener("click", guard(async (e) => {
+    const sell = e.target.closest("[data-sell]");
+    if (sell) {
+      const id = Number(sell.dataset.sell);
+      const pos = bot.state.positions.find((p) => p.id === id);
+      if (!pos) return;
+      if (!confirm(`Sell ${pos.symbol} (${pos.mode}) now?`)) return;
+      await bot.manualClose(id);
+      toast(pos.mode === "live" ? "Approve the sell in your wallet" : `Sold ${pos.symbol}`);
+    }
+    const res = e.target.closest("[data-resolve]");
+    if (res) {
+      const [id, how] = res.dataset.resolve.split(":");
+      const pos = bot.state.positions.find((p) => p.id === Number(id));
+      let got;
+      if (how === "gone" && pos && pos.sellAttempted) {
+        got = prompt(`How much SOL did the ${pos.symbol} sell return? (check the transaction on solscan.io)`, "0");
+        if (got === null) return;
+      }
+      bot.resolveUnknown(Number(id), how, got);
+    }
+  }));
+
+  // ------------------------------------------------------------------ wallet
+  function findProvider() {
+    if (window.phantom && window.phantom.solana) return window.phantom.solana;
+    if (window.solflare && window.solflare.isSolflare) return window.solflare;
+    if (window.solana) return window.solana;
+    return null;
+  }
+  function loadWeb3() {
+    if (window.solanaWeb3) return Promise.resolve(window.solanaWeb3);
+    return new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = WEB3_URL; s.crossOrigin = "anonymous";
+      s.onload = () => (window.solanaWeb3 ? ok(window.solanaWeb3) : fail(new Error("Solana library failed to load")));
+      s.onerror = () => fail(new Error("Could not load the Solana library; check your connection"));
+      document.head.appendChild(s);
+    });
+  }
+  $("connectBtn").onclick = guard(async () => {
+    const provider = findProvider();
+    if (!provider) { $("noWallet").classList.remove("hidden"); throw new Error("No wallet found in this browser"); }
+    const web3 = await loadWeb3();
+    const pk = await bot.connectWallet(provider, web3);
+    toast("Connected " + short(pk));
+    fillLive();
+  });
+  $("armBtn").onclick = guard(async () => {
+    bot.armLive($("phrase").value);
+    $("phrase").value = "";
+    if (!bot.running) { bot.start(); keepAwake(true); }
+    toast("Live trading is ON");
+  });
+  $("disarmBtn").onclick = () => { bot.disarmLive("turned off by you"); toast("Live trading is off"); };
+  $("saveLiveBtn").onclick = guard(async () => {
+    const s = JSON.parse(JSON.stringify(bot.state.settings));
+    const v = (id) => Number($(id).value);
+    s.live.strategy = $("liveStrategy").value;
+    Object.assign(s.live.risk, { maxSolPerTrade: v("lrPer"), maxTotalExposureSol: v("lrTotal"),
+      dailyLossLimitSol: v("lrDaily"), maxOpenPositions: v("lrOpen"), maxTradesPerDay: v("lrTrades"), minSolReserve: v("lrReserve") });
+    const r = s.live.risk;
+    for (const [k, x] of Object.entries(r)) if (!(x >= 0) || (k !== "minSolReserve" && !(x > 0))) throw new Error("Every limit must be a positive number");
+    if (r.maxSolPerTrade > r.maxTotalExposureSol) throw new Error("Max per trade cannot exceed max total at risk");
+    bot.updateSettings(s);
+    toast("Live limits saved");
+  });
+
+  function fillLive() {
+    const s = bot.state.settings, r = s.live.risk;
+    $("liveStrategy").innerHTML = Object.keys(s.strategies).filter((k) => s.strategies[k].enabled && E.LABELS[k])
+      .map((k) => `<option value="${k}" ${k === s.live.strategy ? "selected" : ""}>${E.LABELS[k]}</option>`).join("");
+    $("lrPer").value = r.maxSolPerTrade; $("lrTotal").value = r.maxTotalExposureSol; $("lrDaily").value = r.dailyLossLimitSol;
+    $("lrOpen").value = r.maxOpenPositions; $("lrTrades").value = r.maxTradesPerDay; $("lrReserve").value = r.minSolReserve;
+    $("noWallet").classList.toggle("hidden", !!findProvider());
+  }
+
+  // ------------------------------------------------------------------ settings
+  function fillSettings() {
+    const s = bot.state.settings;
+    $("sRpc").value = s.rpcUrl; $("sPoll").value = s.pollSeconds; $("sStart").value = s.paper.startingSol;
+    $("sPer").value = s.paper.risk.maxSolPerTrade; $("sDaily").value = s.paper.risk.dailyLossLimitSol;
+    $("sLiq").value = s.safety.minLiquidityUsd; $("sTop").value = s.safety.maxTop10Pct;
+    $("sRt").value = s.safety.maxRoundtripLossPct; $("sImp").value = s.safety.maxPriceImpactPct;
+    $("sWatch").value = (s.watchlist || []).join("\n");
+    $("stratToggles").innerHTML = Object.keys(s.strategies).map((k) =>
+      `<div class="switch"><span>${esc(E.LABELS[k] || k)}</span><input type="checkbox" data-strat="${esc(k)}" ${s.strategies[k].enabled ? "checked" : ""}></div>`).join("");
+    $("advJson").value = JSON.stringify(s, null, 2);
+  }
+  $("saveSettingsBtn").onclick = guard(async () => {
+    const s = JSON.parse(JSON.stringify(bot.state.settings));
+    const v = (id) => Number($(id).value);
+    s.rpcUrl = $("sRpc").value.trim() || E.DEFAULTS.rpcUrl;
+    s.pollSeconds = Math.max(5, v("sPoll"));
+    s.paper.startingSol = v("sStart"); s.paper.risk.maxSolPerTrade = v("sPer"); s.paper.risk.dailyLossLimitSol = v("sDaily");
+    s.safety.minLiquidityUsd = v("sLiq"); s.safety.maxTop10Pct = v("sTop");
+    s.safety.maxRoundtripLossPct = v("sRt"); s.safety.maxPriceImpactPct = v("sImp");
+    s.watchlist = $("sWatch").value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
+    document.querySelectorAll("[data-strat]").forEach((c) => { s.strategies[c.dataset.strat].enabled = c.checked; });
+    if (!/^https:\/\//.test(s.rpcUrl)) throw new Error("RPC URL must start with https://");
+    bot.updateSettings(s);
+    fillSettings();
+    toast("Settings saved");
+  });
+  $("saveAdvBtn").onclick = guard(async () => {
+    let s;
+    try { s = JSON.parse($("advJson").value); } catch (e) { throw new Error("Not valid JSON: " + e.message); }
+    bot.updateSettings(s);
+    fillSettings();
+    toast("Advanced settings saved");
+  });
+  $("checkBtn").onclick = guard(async () => {
+    $("checkBtn").disabled = true; $("checkBtn").textContent = "Checking…";
+    try {
+      const res = await bot.connectionCheck();
+      $("checkResults").innerHTML = res.map((r) => `<div class="item"><span class="dot ${r.ok ? "on" : "live"}"></span>
+        <div class="grow"><b>${esc(r.name)}</b><div class="muted">${esc(r.host)} · ${esc(r.detail)}</div></div></div>`).join("") +
+        (res.some((r) => !r.ok && /RPC/.test(r.name) && /can't reach|timeout|403|401|429/i.test(r.detail))
+          ? `<div class="banner warn" style="margin-top:8px">The Solana RPC is blocked. Get a free RPC address from helius.dev
+             (sign up → copy the Mainnet RPC URL), paste it into <b>Solana RPC URL</b> below, tap Save settings, then run this check again.</div>` : "");
+    } finally { $("checkBtn").disabled = false; $("checkBtn").textContent = "Run connection check"; }
+  });
+  $("csvBtn").onclick = () => {
+    const blob = new Blob([bot.csv()], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `memebot-trades-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  $("resetBtn").onclick = () => {
+    if (confirm("Delete all paper trades and restart every strategy with fresh pretend SOL? Live trades are kept.")) bot.resetPaper();
+  };
+
+  // ------------------------------------------------------------------ render
+  function statsCard(account, title, sub) {
+    const s = bot.stats(account);
+    const pf = s.pf === Infinity ? "∞" : s.pf.toFixed(2);
+    const equity = s.cash !== null ? s.cash + s.inPositions : null;
+    return `<div class="card"><div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">${esc(title)}</h2><span class="muted">${esc(sub)}</span></div>
+      <div class="grid">
+        <div class="stat"><b class="${cls(s.total)}">${sol(s.total, 3)}</b><span>P&amp;L (SOL)</span></div>
+        <div class="stat"><b>${s.closed ? s.winRate.toFixed(0) + "%" : "–"}</b><span>win rate</span></div>
+        <div class="stat"><b class="${s.closed ? (s.pf >= 1 ? "pos" : "neg") : ""}">${s.closed ? pf : "–"}</b><span>PF</span></div>
+        <div class="stat"><b>${s.closed}</b><span>closed</span></div>
+        <div class="stat"><b>${s.open}</b><span>open</span></div>
+        <div class="stat"><b>${equity !== null ? equity.toFixed(2) : "–"}</b><span>${equity !== null ? "paper SOL" : "in trades"}</span></div>
+      </div></div>`;
+  }
+
+  function posRow(p, isOpen) {
+    const tag = `<span class="tag ${p.mode === "live" ? "live" : ""}">${p.mode === "live" ? "LIVE" : esc(E.LABELS[p.strategy] || p.strategy)}</span>`;
+    if (isOpen) {
+      const chg = p.lastPrice && p.entryPrice ? 100 * (p.lastPrice / p.entryPrice - 1) : 0;
+      return `<div class="item"><div class="grow"><span class="sym">${esc(p.symbol)}</span>${tag}
+        <div class="muted">${p.size.toFixed(3)} SOL · opened ${when(p.openedAt)}</div></div>
+        <b class="${cls(chg)}">${chg >= 0 ? "+" : ""}${chg.toFixed(1)}%</b>
+        <button class="small" data-sell="${p.id}">Sell</button></div>`;
+    }
+    return `<div class="item"><div class="grow"><span class="sym">${esc(p.symbol)}</span>${tag}
+      <div class="muted">${esc(p.exitReason || "")} · ${when(p.closedAt)}</div></div>
+      <b class="${cls(p.pnl)}">${sol(p.pnl)}</b></div>`;
+  }
+
+  render = () => {
+    const s = bot.state.settings;
+    const live = bot.liveReady();
+    $("dot").className = "dot" + (bot.running ? (live ? " live" : " on") : "");
+    $("runBtn").textContent = bot.running ? "Pause" : "Start";
+    $("statusText").textContent = bot.running ? (live ? "Running · LIVE on" : "Running · paper") : "Paused";
+    const lt = bot.lastTick;
+    $("tickInfo").textContent = lt
+      ? `Last check ${when(lt.at)}: ${lt.candidates} tokens, ${lt.signals} signals, ${lt.buys} buys, ${lt.sells} sells, ${lt.rejected} rejected by safety`
+      : bot.running ? "Checking the market…" : "Press Start to begin paper trading.";
+    $("killText").textContent = bot.state.kill ? "ON: no new buys (exits still run)" : "Off: buying allowed";
+    $("killBtn").textContent = bot.state.kill ? "Turn kill switch off" : "Kill switch";
+
+    // banners
+    const b = [];
+    if (bot.liveBusy) b.push(`<div class="banner warn"><b>Waiting on your wallet:</b> ${esc(bot.liveBusy)}. Approve or reject it in Phantom.</div>`);
+    if (bot.liveHalt) b.push(`<div class="banner bad"><b>Live buying paused:</b> ${esc(bot.liveHalt)} (see Live tab)</div>`);
+    if (bot.state.kill) b.push(`<div class="banner bad"><b>Kill switch on.</b> No new buys.</div>`);
+    if (live) b.push(`<div class="banner bad"><b>LIVE trading on</b> · ${esc(E.LABELS[s.live.strategy])} · max ${s.live.risk.maxSolPerTrade} SOL per trade</div>`);
+    if (bot.running && document.visibilityState === "hidden") b.push(`<div class="banner warn">Page in background: Android may pause it.</div>`);
+    $("banners").innerHTML = b.join("");
+
+    if (tab === "home") {
+      let html = "";
+      if (s.paper.enabled) for (const k of Object.keys(s.strategies)) {
+        if (!s.strategies[k].enabled) continue;
+        html += statsCard(`paper:${k}`, E.LABELS[k] || k, "paper");
+      }
+      if (bot.state.positions.some((p) => p.mode === "live")) html = statsCard("live", "Live", "real SOL") + html;
+      $("strategyCards").innerHTML = html;
+    }
+    if (tab === "positions") {
+      const op = bot.open();
+      $("openList").innerHTML = op.length ? op.map((p) => posRow(p, true)).join("") : `<div class="muted">None.</div>`;
+      const cl = bot.closed().sort((a, c) => c.closedAt - a.closedAt).slice(0, 100);
+      $("closedList").innerHTML = cl.length ? cl.map((p) => posRow(p, false)).join("") : `<div class="muted">None yet.</div>`;
+    }
+    if (tab === "activity") {
+      const showRej = $("showRejects").checked;
+      const evs = bot.state.events.filter((e) => showRej || e.level !== "reject").slice(0, 200);
+      $("events").innerHTML = evs.length
+        ? evs.map((e) => `<div class="ev ${esc(e.level)}"><time>${when(e.t)}</time>${esc(e.msg)}</div>`).join("")
+        : `<div class="muted">Nothing yet.</div>`;
+    }
+    if (tab === "live") {
+      $("walletInfo").innerHTML = bot.wallet
+        ? `Connected: <span class="mono">${esc(bot.wallet.pubkey)}</span><br>Balance: <b>${bot.liveBalance !== null ? bot.liveBalance.toFixed(4) : "?"} SOL</b>`
+        : "Not connected.";
+      $("connectBtn").textContent = bot.wallet ? "Reconnect wallet" : "Connect wallet";
+      $("liveState").innerHTML = live
+        ? `<b class="neg">Live trading is ON</b> for ${esc(E.LABELS[s.live.strategy])}.`
+        : "Live trading is off.";
+      $("armBtn").disabled = live || !bot.wallet;
+      $("disarmBtn").disabled = !live;
+      const ls = bot.stats("live");
+      $("liveStats").innerHTML = ls.closed || ls.open
+        ? `${ls.closed} closed, ${ls.open} open · P&amp;L <b class="${cls(ls.total)}">${sol(ls.total)} SOL</b> · win rate ${ls.winRate.toFixed(0)}%`
+        : "No live trades yet.";
+      const un = bot.unresolved();
+      $("unresolvedCard").classList.toggle("hidden", !un.length);
+      $("unresolvedList").innerHTML = un.map((p) => `<div class="item"><div class="grow"><span class="sym">${esc(p.symbol)}</span> <span class="muted">${p.sellAttempted ? "sell" : "buy"}</span>
+        <div class="mono">${esc((p.sellAttempted ? p.exitSig : p.entrySig) || "no signature")}</div></div>
+        <button class="small" data-resolve="${p.id}:hold">I still hold it</button>
+        <button class="small" data-resolve="${p.id}:gone">${p.sellAttempted ? "It sold" : "Buy didn't land"}</button></div>`).join("");
+    }
+  };
+
+  setInterval(() => { if (bot.running) render(); }, 15000);
+  render();
+})();
+
+</script>
+</body>
+</html>
