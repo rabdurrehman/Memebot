@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<!-- Security policy: build.py replaces the script-src below with SHA-256 fingerprints of this page's two scripts.
+     Editing either script by hand without re-running build.py makes the browser refuse to run the app (a blank page).
+     The page may only talk to Alpaca's price-data server and the two exchange-rate sources: nothing else, and never a trading server.
+     (No script can be loaded from jsDelivr: scripts are locked to this page's own two by fingerprint.) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bTDMCdcUzrgW1ZRcNXDFAU9uX+7ZuskZ0i/ydYn5+oM=' 'sha256-NF0tCvvfdnpvwto5HGm1kpfxAudCEXx+C9XK6yoqLSg='; connect-src https://data.alpaca.markets https://api.frankfurter.dev https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Stockbot</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #ffffff; --text: #111827; --muted: #4b5563; --line: #e5e7eb;
+    --blue: #2563eb; --blue-d: #1d4ed8; --green: #047857; --red: #b91c1c; --amber: #b45309;
+    --warn-bg: #fef3c7; --bad-bg: #fee2e2; --ok-bg: #d1fae5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b1220; --card: #131c2e; --text: #e5e7eb; --muted: #9ca3af; --line: #253047;
+      --green: #34d399; --red: #f87171; --amber: #fbbf24;
+      --warn-bg: #3b2f0b; --bad-bg: #3b1212; --ok-bg: #0c3326; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: #0f766e; color: #fff; }
+  header .hrow { padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+  /* status strip (V1): words first, colour second; LIVE ARMED is a filled red band you can see at arm's length */
+  .strip { background: var(--card); color: var(--text); border-bottom: 1px solid var(--line); padding: 6px 16px 7px; font-size: 12.5px; line-height: 1.5; }
+  .strip .mode { display: inline-block; font-weight: 800; letter-spacing: .04em; padding: 0 7px; border-radius: 6px; border: 1.5px solid currentColor; margin-right: 6px; }
+  .strip.armed { background: #b91c1c; color: #fff; border-bottom-color: #7f1d1d; }
+  .strip.armed .mode { background: #fff; color: #b91c1c; border-color: #fff; }
+  .strip b { font-weight: 700; }
+  .strip .sep { opacity: .55; margin: 0 4px; }
+  .strip .warnword { font-weight: 800; text-decoration: underline; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #9ca3af; display: inline-block; }
+  .dot.on { background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.3); }
+  .dot.live { background: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.35); }
+  main { padding: 12px 12px 90px; max-width: 720px; margin: 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { font-size: 16px; margin: 0 0 8px; }
+  .card h3 { font-size: 14px; margin: 14px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 8px; text-align: center; }
+  .stat b { display: block; font-size: 16px; }
+  .stat span { font-size: 11px; color: var(--muted); }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  button, .btn { appearance: none; border: 0; border-radius: 10px; background: var(--blue); color: #fff;
+    font: 600 14px/1 system-ui, sans-serif; padding: 0 16px; height: 44px; min-width: 96px; cursor: pointer; }
+  button:active { background: var(--blue-d); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.small { height: 44px; min-width: 72px; font-size: 13px; padding: 0 12px; }
+  button.block { width: 100%; }
+  header button { background: #fff; color: #0f766e; }
+  .banner { border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
+  .banner.warn { background: var(--warn-bg); } .banner.bad { background: var(--bad-bg); } .banner.ok { background: var(--ok-bg); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; font: 15px system-ui, sans-serif; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  textarea { font: 12px ui-monospace, Menlo, monospace; min-height: 260px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .item { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 10px; align-items: center; }
+  .item:first-of-type { border-top: 0; }
+  .item .grow { flex: 1; min-width: 0; }
+  .item .sym { font-weight: 700; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--bg); color: var(--muted); margin-left: 4px; }
+  .tag.live { background: var(--bad-bg); color: var(--red); font-weight: 700; }
+  .ev { font-size: 13px; padding: 7px 0; border-top: 1px solid var(--line); word-break: break-word; }
+  .ev time { color: var(--muted); font-size: 12px; margin-right: 6px; }
+  .ev.win { color: var(--green); } .ev.loss { color: var(--red); } .ev.warn, .ev.live { color: var(--amber); }
+  .ev.reject { color: var(--muted); }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav button { flex: 1; background: none; color: var(--muted); border-radius: 0; height: 58px; min-width: 0;
+    font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; }
+  nav button.on { color: var(--blue); }
+  nav svg { width: 22px; height: 22px; }
+  .hidden { display: none !important; }
+  .switch { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 4px 0; border-top: 1px solid var(--line); gap: 10px; }
+  .switch label { margin: 0; font-size: 15px; color: var(--text); flex: 1; cursor: pointer; }
+  .switch:first-of-type { border-top: 0; }
+  .switch input { width: 26px; height: 26px; }
+  table.lb tr:focus { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  table.lb { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.lb th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11px; padding: 4px 4px 6px; }
+  table.lb td { padding: 8px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
+  table.lb td.nm { white-space: normal; width: 40%; }
+  table.lb tr { cursor: pointer; }
+  table.lb tr.top td { background: rgba(37, 99, 235, .08); }
+  table.lb tr.top td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+  .badge.noise { color: var(--red); } .badge.indicative { color: var(--amber); } .badge.enough { color: var(--green); }
+  details.more { margin-top: 10px; } details.more summary { cursor: pointer; color: var(--blue); font-size: 14px; min-height: 32px; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 13px; margin-top: 6px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .rej { font-size: 13px; padding: 7px 0; border-top: 1px solid var(--line); word-break: break-word; }
+  .st { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  .cnt { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 5px 0; border-top: 1px solid var(--line); }
+  .check { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .check .mark { font-weight: 800; min-width: 92px; white-space: nowrap; }
+  table.dg { width: 100%; border-collapse: collapse; font-size: 13px; } table.dg td, table.dg th { padding: 5px 4px; border-top: 1px solid var(--line); text-align: right; }
+  table.dg td:first-child, table.dg th:first-child { text-align: left; } table.dg th { color: var(--muted); font-size: 11px; border-top: 0; }
+  .sum { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; font-size: 14px; }
+  .sum .lbl { color: var(--muted); } .sum .val { text-align: right; font-weight: 700; } .sum .val small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .sum .tot { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 4px; }
+  .sumhead { font-weight: 800; margin: 12px 0 6px; font-size: 14px; } .sumhead:first-child { margin-top: 0; }
+  .toast { position: fixed; left: 12px; right: 12px; bottom: 74px; background: #111827; color: #fff; padding: 12px 14px;
+    border-radius: 12px; z-index: 9; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: .95; }
+  .strip .mode.paper { color: #0f766e; }
+  @media (prefers-color-scheme: dark) { .strip .mode.paper { color: #5eead4; } nav button.on { color: #93c5fd; } }
+  .poslist .item { align-items: flex-start; }
+  .pl { font-weight: 700; white-space: nowrap; text-align: right; }
+  .pl small { display: block; font-weight: 400; font-size: 12px; }
+  .help ol { margin: 6px 0 0 18px; padding: 0; } .help li { margin: 3px 0; }
+  .nums { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  tr[data-detail] .kv { grid-template-columns: 1fr auto; font-size: 13px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--bg); }
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <span id="dot" class="dot" aria-hidden="true"></span>
+    <h1>Stockbot</h1>
+    <button id="runBtn" class="small">Start</button>
+  </div>
+  <div id="strip" class="strip" role="status" aria-live="polite"></div>
+</header>
+<main>
+  <div id="banners"></div>
+  <!-- HOME -->
+  <section id="tab-home">
+    <div class="card"><h2>Summary</h2><div id="summaryBody"></div></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Status</h2><span id="scanLine" class="muted"></span></div>
+      <div id="statusBody" class="muted" style="margin:8px 0"></div>
+      <div class="row">
+        <button id="killBtn">Kill switch</button><span id="killState" class="muted"></span>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="sellAllBtn" class="small">Sell all (paper)</button><span class="muted">Closes every open paper position now</span></div>
+    </div>
+    <div class="card"><h2>Open positions</h2><div id="openBody" class="poslist"></div></div>
+  </section>
+  <!-- POSITIONS / RESULTS -->
+  <section id="tab-positions" class="hidden">
+    <div class="card"><h2>Strategies</h2><div id="stratBody"></div>
+      <div class="muted" style="margin-top:8px">Each strategy trades its own pretend $10,000. When several stocks qualify at once, the strongest (volume, strength against the market, tight spread, not stretched) are bought first.
+        Under 30 closed trades is noise; 30–99 is a hint; 100+ is enough to judge. Tap a row for details, including the average result in units of risk (R), which compares strategies fairly whatever their trade sizes.</div></div>
+    <div class="card"><h2>Test copies vs their base</h2><div id="compareBody"></div></div>
+    <div class="card"><h2>Recent closed trades</h2><div id="closedBody"></div></div>
+  </section>
+  <!-- ACTIVITY -->
+  <section id="tab-activity" class="hidden">
+    <div class="card">
+      <h2>Share results</h2>
+      <div class="muted">One file with everything: summary, each strategy's numbers, comparisons, trades, refusals, timings and the log.
+        Attach it in a chat with Claude to review results. Your Alpaca keys are never included, and text from outside can't run as code. Nothing is sent anywhere unless you share the file.</div>
+      <div class="row" style="margin-top:10px"><button id="exportBtn">Export full report</button><button id="csvBtn">Trades (CSV)</button></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Why not bought</h2>
+        <select id="rejRange" aria-label="Period for refusal counts" style="width:auto"><option value="1">Today</option><option value="7">7 days</option></select></div>
+      <div id="rejBody" style="margin-top:8px"></div>
+      <div class="muted" style="margin-top:6px">Times a strategy wanted to buy but a rule said no. "Distinct" counts each stock once per 10 minutes.</div>
+    </div>
+    <div class="card"><h2>Activity log</h2><div id="logBody"></div></div>
+  </section>
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <h2>Price feed (Alpaca paper keys)</h2>
+      <div id="keyState" class="muted"></div>
+      <div id="keyForm">
+        <label for="keyId">Key ID (starts with PK)</label>
+        <input id="keyId" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
+        <label for="keySecret">Secret</label>
+        <input id="keySecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="row" style="margin-top:10px"><button id="saveKeysBtn">Save keys</button><button id="testBtn">Test connection</button><button id="forgetBtn" class="small">Forget keys</button></div>
+        <div id="keyMsg" class="muted" style="margin-top:8px" role="status" aria-live="polite"></div>
+      </div>
+      <details class="more help"><summary>How to get free keys</summary>
+        <ol><li>Sign up at app.alpaca.markets with your email and choose a <b>Paper Only Account</b> (free, open to UK residents, no money in it).</li>
+          <li>In the dashboard, open <b>API Keys</b> and generate a key.</li>
+          <li>Copy the Key ID (starts PK) and the Secret here. The Secret is shown only once.</li></ol>
+        <div class="muted" style="margin-top:6px">Keys stay in this browser on this phone. Stockbot only reads prices: it has no way to place orders anywhere, and refuses live (AK…) keys.</div>
+      </details>
+    </div>
+    <div class="card">
+      <h2>Stocks to watch</h2>
+      <label for="watchlist">Watchlist (tickers, separated by spaces or commas)</label>
+      <textarea id="watchlist" style="min-height:90px;font-size:14px" autocapitalize="characters" spellcheck="false"></textarea>
+      <div class="switch"><label for="useMostActive">Also scan today's most-traded stocks</label><input type="checkbox" id="useMostActive"></div>
+      <div class="switch"><label for="useMovers">Also scan today's top gainers (price $5 and up)</label><input type="checkbox" id="useMovers"></div>
+      <div class="nums"><div><label for="mostActiveTop">Most-traded to scan (up to 100)</label><input id="mostActiveTop" type="number" inputmode="numeric"></div>
+        <div><label for="moversTop">Top gainers to scan (up to 50)</label><input id="moversTop" type="number" inputmode="numeric"></div>
+        <div><label for="maxUniverse">Most stocks per scan</label><input id="maxUniverse" type="number" inputmode="numeric"></div>
+        <div><label for="minPrice">Minimum price ($)</label><input id="minPrice" type="number" inputmode="decimal"></div></div>
+      <div class="muted" style="margin-top:6px">Stocks in the same group (for example chips, or crypto-linked shares) count as one bet: each strategy holds at most one per group.</div>
+    </div>
+    <div class="card"><h2>Strategies</h2><div id="stratSettings"></div></div>
+    <div class="card">
+      <h2>Paper costs and limits</h2>
+      <label for="sizing">How big each trade is</label>
+      <select id="sizing"><option value="risk">By risk: lose a set share of the money if the stop is hit</option><option value="fixed">Fixed dollar amount</option></select>
+      <div class="nums">
+        <div><label for="riskPct">Risk per trade (% of the strategy's money)</label><input id="riskPct" type="number" inputmode="decimal" step="0.05"></div>
+        <div><label for="maxPositionPct">Most in one stock (% of the money)</label><input id="maxPositionPct" type="number" inputmode="decimal"></div>
+        <div><label for="tradeUsd">Size per trade ($)</label><input id="tradeUsd" type="number" inputmode="decimal"></div>
+        <div><label for="startingUsd">Starting money per strategy ($)</label><input id="startingUsd" type="number" inputmode="decimal"></div>
+        <div><label for="fxFeePct">Currency fee each way (%)</label><input id="fxFeePct" type="number" inputmode="decimal" step="0.01"></div>
+        <div><label for="slippagePct">Slippage each way (%)</label><input id="slippagePct" type="number" inputmode="decimal" step="0.01"></div>
+        <div><label for="estSpreadPct">Spread when no good quote (%)</label><input id="estSpreadPct" type="number" inputmode="decimal" step="0.01"></div>
+        <div><label for="maxOpen">Max open per strategy</label><input id="maxOpen" type="number" inputmode="numeric"></div>
+        <div><label for="maxTradesPerDay">Max trades a day per strategy</label><input id="maxTradesPerDay" type="number" inputmode="numeric"></div>
+        <div><label for="dailyLossUsd">Daily loss limit per strategy ($)</label><input id="dailyLossUsd" type="number" inputmode="decimal"></div>
+        <div><label for="cooldownMin">Wait before re-buying a stock (min)</label><input id="cooldownMin" type="number" inputmode="numeric"></div>
+        <div><label for="maxPerSector">Max per stock group, per strategy</label><input id="maxPerSector" type="number" inputmode="numeric"></div>
+        <div><label for="maxEntrySpreadPct">Widest price spread to buy (%)</label><input id="maxEntrySpreadPct" type="number" inputmode="decimal" step="0.05"></div>
+        <div><label for="minNetRR">Least reward-to-risk after costs</label><input id="minNetRR" type="number" inputmode="decimal" step="0.1"></div>
+        <div><label for="pollSeconds">Full scan every (seconds)</label><input id="pollSeconds" type="number" inputmode="numeric"></div>
+      </div>
+      <div class="switch" style="margin-top:8px"><label for="keepScreenOn">Keep the screen on while running</label><input type="checkbox" id="keepScreenOn"></div>
+      <div class="muted">Starting money applies after "Reset paper results". The 0.15% currency fee matches Trading 212 for a pounds account.
+        Same-day trades are skipped when, after fees, spread and slippage, the target pays less than the set multiple of the risk.</div>
+      <button id="saveSettingsBtn" class="block" style="margin-top:10px">Save settings</button>
+      <div id="settingsMsg" class="muted" style="margin-top:8px" role="status" aria-live="polite"></div>
+    </div>
+    <div class="card">
+      <details class="more"><summary>Advanced: all settings as text</summary>
+        <label for="jsonSettings">Settings (JSON). Checked before saving; nothing changes if any part is wrong.</label>
+        <textarea id="jsonSettings" spellcheck="false"></textarea>
+        <button id="applyJsonBtn" class="block" style="margin-top:8px">Check and save</button>
+        <div id="jsonMsg" class="muted" style="margin-top:8px" role="status" aria-live="polite"></div>
+      </details>
+    </div>
+    <div class="card"><h2>Diagnostics</h2><div id="diagBody"></div></div>
+    <div class="card">
+      <h2>About</h2>
+      <div class="muted" id="aboutText"></div>
+      <button id="resetBtn" class="block" style="margin-top:10px">Reset paper results</button>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<nav id="nav" aria-label="Sections">
+  <button data-tab="home" class="on" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-tab="positions" aria-label="Results"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19h16M6 16l4-5 3 3 5-7"/></svg>Results</button>
+  <button data-tab="activity" aria-label="Activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Activity</button>
+  <button data-tab="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+</nav>
+<script>
+/* Stockbot engine: paper trading of US stocks with free Alpaca (IEX) prices. No DOM here, so it runs (and is tested) in Node too.
+   Paper only: this file never places an order anywhere. Its only network calls are price data (Alpaca) and the USD→GBP rate. */
+(function (root) {
+  "use strict";
+  const BUILD_ID = "2026-12-18-s2.1";
+  const STATE_VERSION = 1;
+  const KEY = "stockbot_state", KEYS_KEY = "stockbot_keys";
+  const DATA = "https://data.alpaca.markets";
+  // USD→GBP: Frankfurter (ECB rates) first; a daily rate file on jsDelivr if that doesn't answer
+  const FX_SOURCES = [["https://api.frankfurter.dev/v2/rate/usd/gbp", "ECB via Frankfurter"],
+    ["https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json", "currency-api on jsDelivr"]];
+
+  // ------------------------------------------------------------------ US market calendar (NYSE, published for 2026-2027)
+  const HOLIDAYS = new Set(["2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+    "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"]);
+  const EARLY_CLOSE = new Set(["2026-11-27", "2026-12-24", "2027-11-26"]); // 1:00 p.m. New York time
+  const CAL_LAST = "2027-12-31";
+  const OPEN_MIN = 570, CLOSE_MIN = 960, EARLY_MIN = 780; // 9:30, 16:00, 13:00 New York time
+  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  let etFmt = null;
+  function et(tSec) {
+    etFmt = etFmt || new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", weekday: "short", hourCycle: "h23" });
+    const o = {};
+    for (const p of etFmt.formatToParts(new Date(tSec * 1000))) o[p.type] = p.value;
+    return { date: `${o.year}-${o.month}-${o.day}`, min: (Number(o.hour) % 24) * 60 + Number(o.minute), sec: Number(o.second), dow: DOW.indexOf(o.weekday) };
+  }
+  const addDays = (date, n) => { const [y, m, d] = date.split("-").map(Number); const x = new Date(Date.UTC(y, m - 1, d + n)); return x.toISOString().slice(0, 10); };
+  const dowOf = (date) => { const [y, m, d] = date.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+  function dayInfo(date) {
+    const dow = dowOf(date), weekday = dow >= 1 && dow <= 5;
+    return { date, trading: weekday && !HOLIDAYS.has(date), holiday: weekday && HOLIDAYS.has(date), closeMin: EARLY_CLOSE.has(date) ? EARLY_MIN : CLOSE_MIN,
+      early: EARLY_CLOSE.has(date), known: date <= CAL_LAST };
+  }
+  // New York wall-clock time on a date -> seconds since 1970 (handles summer/winter time)
+  function etToEpoch(date, min) {
+    const [y, m, d] = date.split("-").map(Number);
+    let g = Date.UTC(y, m - 1, d) / 1000 + min * 60 + 5 * 3600;
+    for (let i = 0; i < 3; i++) {
+      const p = et(g), dd = p.date === date ? 0 : p.date < date ? -1440 : 1440, diff = p.min + dd - min;
+      if (!diff) break;
+      g -= diff * 60;
+    }
+    return g;
+  }
+  function nextTradingDay(date) { for (let i = 1; i < 15; i++) { const d = addDays(date, i); if (dayInfo(d).trading) return d; } return null; }
+  function prevTradingDay(date) { for (let i = 1; i < 15; i++) { const d = addDays(date, -i); if (dayInfo(d).trading) return d; } return null; }
+  function session(tSec) {
+    const p = et(tSec), info = dayInfo(p.date);
+    const open = info.trading && p.min >= OPEN_MIN && p.min < info.closeMin;
+    let nextOpenDate = info.trading && p.min < OPEN_MIN ? p.date : nextTradingDay(p.date);
+    const why = open ? "open" : !info.trading ? (info.holiday ? "holiday" : "weekend") : p.min < OPEN_MIN ? "before open" : "after close";
+    return { open, why, date: p.date, min: p.min, dow: p.dow, closeMin: info.closeMin, early: info.early, known: info.known,
+      sinceOpen: p.min - OPEN_MIN, toClose: info.closeMin - p.min,
+      openAt: info.trading ? etToEpoch(p.date, OPEN_MIN) : null, closeAt: info.trading ? etToEpoch(p.date, info.closeMin) : null,
+      nextOpenAt: nextOpenDate ? etToEpoch(nextOpenDate, OPEN_MIN) : null, nextOpenDate };
+  }
+
+  // ------------------------------------------------------------------ small helpers
+  const isNum = (x) => typeof x === "number" && Number.isFinite(x);
+  const num = (x, d = 0) => (isNum(x) ? x : isNum(Number(x)) && x !== null && x !== "" ? Number(x) : d);
+  const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const uniq = (a) => [...new Set(a)];
+  const median = (a) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const quantile = (a, q) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
+  const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const r4 = (x) => Math.round(x * 1e4) / 1e4;
+  function deepMerge(a, b) {
+    if (!isObj(a) || !isObj(b)) return b === undefined ? clone(a) : clone(b);
+    const out = clone(a);
+    for (const k of Object.keys(b)) out[k] = isObj(a[k]) && isObj(b[k]) ? deepMerge(a[k], b[k]) : clone(b[k]);
+    return out;
+  }
+  const TICKER = /^[A-Z]{1,5}(\.[A-Z])?$/;
+  const toTime = (iso) => { const t = Date.parse(iso); return isNum(t) ? t / 1000 : null; };
+  // indicators
+  function ema(vals, n) { if (vals.length < n) return null; const k = 2 / (n + 1); let e = mean(vals.slice(0, n)); for (let i = n; i < vals.length; i++) e = vals[i] * k + e * (1 - k); return e; }
+  function sma(vals, n) { return vals.length >= n ? mean(vals.slice(-n)) : null; }
+  function rsi(vals, n) {
+    if (vals.length < n + 1) return null;
+    let g = 0, l = 0;
+    for (let i = 1; i <= n; i++) { const d = vals[i] - vals[i - 1]; if (d > 0) g += d; else l -= d; }
+    g /= n; l /= n;
+    for (let i = n + 1; i < vals.length; i++) { const d = vals[i] - vals[i - 1]; g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n; }
+    return l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l);
+  }
+  function vwap(bars) {
+    let pv = 0, v = 0;
+    for (const b of bars) { const px = isNum(b.vw) && b.vw > 0 ? b.vw : (b.h + b.l + b.c) / 3; pv += px * b.v; v += b.v; }
+    return v > 0 ? pv / v : null;
+  }
+
+  // ------------------------------------------------------------------ settings
+  const STRAT_INFO = {
+    momentum: { label: "Momentum breakout", intraday: true, about: "Stock up on the day, above its average price (VWAP), breaks its 30-minute high on rising volume." },
+    pullback: { label: "Pullback in uptrend", intraday: true, about: "Stock up on the day dips back to its short average and bounces." },
+    orb: { label: "Opening-range breakout", intraday: true, about: "Breaks above the high of the first 30 minutes of trading, on strong volume." },
+    swing_rsi: { label: "Oversold bounce (multi-day)", intraday: false, about: "Long-term uptrend, sharp 2-day drop: buys near the close, sells on the bounce (holds overnight)." },
+  };
+  // groups of stocks that tend to move together: a strategy holds at most limits.maxPerSector from each group at once
+  const SECTORS = {
+    index: ["SPY", "QQQ", "IWM", "DIA"],
+    megatech: ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NFLX", "ORCL", "ADBE", "CRM"],
+    semis: ["NVDA", "AMD", "AVGO", "MU", "INTC", "ARM", "SMCI", "QCOM", "TXN", "AMAT", "LRCX", "MRVL", "TSM", "ON", "SMH"],
+    software: ["PLTR", "CRWD", "SHOP", "SNOW", "PANW", "NOW", "DDOG", "NET", "UBER", "ABNB", "DASH", "SPOT", "RBLX"],
+    crypto: ["COIN", "MSTR", "MARA", "RIOT", "HOOD"],
+    payments: ["PYPL", "V", "MA", "AXP", "SOFI"],
+    banks: ["JPM", "BAC", "GS", "MS", "WFC", "C"],
+    health: ["LLY", "UNH", "JNJ", "PFE", "MRK", "ABBV", "AMGN", "ISRG"],
+    consumer: ["COST", "WMT", "NKE", "DIS", "MCD", "SBUX", "HD", "TGT", "KO", "PEP"],
+    energy: ["XOM", "CVX", "OXY", "SLB"],
+    industrial: ["BA", "CAT", "GE", "DE", "UPS", "LMT", "RTX"],
+    auto: ["TSLA", "F", "GM", "RIVN"],
+    telecom: ["T", "VZ"],
+  };
+  const SECTOR_OF = {};
+  for (const [g, list] of Object.entries(SECTORS)) for (const s of list) SECTOR_OF[s] = g;
+  const OLD_WATCHLIST = ["SPY", "QQQ", "IWM", "AAPL", "MSFT", "NVDA", "AMZN", "META", "GOOGL", "TSLA", "AMD", "AVGO", "NFLX", "PLTR", "COIN", "MSTR",
+    "HOOD", "SOFI", "MU", "INTC", "SMCI", "UBER", "SHOP", "BA", "JPM", "XOM", "LLY", "UNH", "COST", "WMT", "DIS", "NKE", "MARA", "RIOT", "ARM", "CRWD"];
+  const DEFAULTS = {
+    pollSeconds: 60,              // full scan
+    positionCheckSeconds: 15,     // quick stop/target check of open positions
+    watchlist: Object.values(SECTORS).flat().filter((s) => s !== "SMH"),
+    useMovers: true, moversTop: 30,          // today's top gainers
+    useMostActive: true, mostActiveTop: 50,  // today's most-traded stocks
+    maxUniverse: 250,                        // most stocks checked per scan
+    minPrice: 5,
+    paper: { startingUsd: 10000, sizing: "risk", riskPct: 0.75, maxPositionPct: 20, tradeUsd: 1000, fractional: true,
+      slippagePct: 0.05, estSpreadPct: 0.05, maxSpreadPct: 0.5, fxFeePct: 0.15 },
+    limits: { maxOpen: 3, maxTradesPerDay: 10, dailyLossUsd: 300, cooldownMin: 30, noEntryFirstMin: 5, noEntryLastMin: 30, flattenMin: 10, staleSec: 300,
+      maxEntrySpreadPct: 0.2, minNetRR: 1.5, maxPerSector: 1 },
+    keepScreenOn: true,
+    strategies: {
+      momentum: { enabled: true, stopPct: 1.5, targetPct: 3.5, trailPct: 1.5, trailAfterPct: 1.5, breakevenAtR: 1, partialAtR: 0, partialPct: 0, partialTrailPct: 0,
+        minDayChgPct: 2, breakoutBars: 6, volMult: 1.5, startMin: 30, endMin: 330, marketFilter: false },
+      momentum_tight: { enabled: true, base: "momentum", label: "Momentum · tighter 1% stop", stopPct: 1.0 },
+      momentum_market: { enabled: true, base: "momentum", label: "Momentum · only when market is up", marketFilter: true },
+      pullback: { enabled: true, stopPct: 1.2, targetPct: 3.0, trailPct: 0, trailAfterPct: 0, breakevenAtR: 1, partialAtR: 1.5, partialPct: 50, partialTrailPct: 1,
+        minDayChgPct: 1, emaLen: 9, touchPct: 0.3, startMin: 45, endMin: 330, marketFilter: false },
+      orb: { enabled: true, rangeMin: 30, windowMin: 90, rrTarget: 3, maxRiskPct: 2, volMult: 1.2, stopPct: 2, targetPct: 0, trailPct: 0, trailAfterPct: 0,
+        breakevenAtR: 1, partialAtR: 1.5, partialPct: 50, partialTrailPct: 1, marketFilter: false },
+      orb_15: { enabled: true, base: "orb", label: "Opening range · first 15 minutes", rangeMin: 15 },
+      swing_rsi: { enabled: true, rsiLen: 2, rsiBelow: 10, smaLong: 200, exitSma: 5, maxDays: 5, stopPct: 6, targetPct: 0, trailPct: 0, trailAfterPct: 0,
+        breakevenAtR: 0, partialAtR: 0, partialPct: 0, partialTrailPct: 0, marketFilter: false },
+    },
+  };
+  // settings saved by the first version: defaults that changed are moved to the new defaults (only if you hadn't changed them)
+  const MIGRATE_2 = [["moversTop", 20, 30], ["strategies.momentum.targetPct", 3, 3.5], ["strategies.momentum.volMult", 1.3, 1.5],
+    ["strategies.pullback.targetPct", 2.4, 3.0], ["strategies.orb.rrTarget", 2, 3], ["strategies.orb.volMult", 1, 1.2]];
+  function migrateSettings(s, rev) {
+    if (!isObj(s) || rev >= 2) return s;
+    if (Array.isArray(s.watchlist) && JSON.stringify(s.watchlist) === JSON.stringify(OLD_WATCHLIST)) s.watchlist = clone(DEFAULTS.watchlist);
+    for (const [path, was, now] of MIGRATE_2) { try { if (get(s, path) === was) setp(s, path, now); } catch { /* missing: defaults fill it */ } }
+    return s;
+  }
+  const BASES = Object.keys(STRAT_INFO);
+  const RANGES = {
+    pollSeconds: [20, 600], positionCheckSeconds: [5, 120], moversTop: [1, 50], mostActiveTop: [1, 100], maxUniverse: [20, 400], minPrice: [1, 1000],
+    "paper.startingUsd": [100, 1e7], "paper.riskPct": [0.05, 5], "paper.maxPositionPct": [1, 100], "paper.tradeUsd": [10, 1e6], "paper.slippagePct": [0, 2],
+    "paper.estSpreadPct": [0, 2], "paper.maxSpreadPct": [0.05, 5], "paper.fxFeePct": [0, 2],
+    "limits.maxOpen": [1, 20], "limits.maxTradesPerDay": [1, 100], "limits.dailyLossUsd": [1, 1e6], "limits.cooldownMin": [0, 1440],
+    "limits.noEntryFirstMin": [0, 120], "limits.noEntryLastMin": [5, 240], "limits.flattenMin": [1, 60], "limits.staleSec": [30, 3600],
+    "limits.maxEntrySpreadPct": [0.02, 5], "limits.minNetRR": [0, 10], "limits.maxPerSector": [1, 20],
+  };
+  const PARAM_RANGES = { stopPct: [0.2, 25], targetPct: [0, 100], trailPct: [0, 25], trailAfterPct: [0, 50], minDayChgPct: [-50, 50], breakoutBars: [2, 30],
+    volMult: [0, 10], startMin: [0, 390], endMin: [0, 390], emaLen: [3, 50], touchPct: [0, 5], rangeMin: [5, 120], windowMin: [5, 300], rrTarget: [0.5, 10],
+    maxRiskPct: [0.2, 20], rsiLen: [2, 14], rsiBelow: [1, 50], smaLong: [20, 250], exitSma: [2, 50], maxDays: [1, 60],
+    breakevenAtR: [0, 10], partialAtR: [0, 10], partialPct: [0, 90], partialTrailPct: [0, 25] };
+  function get(o, path) { return path.split(".").reduce((a, k) => (a == null ? undefined : a[k]), o); }
+  function setp(o, path, v) { const ks = path.split("."); let a = o; for (const k of ks.slice(0, -1)) a = a[k]; a[ks[ks.length - 1]] = v; }
+  function validateSettings(s) {
+    const errs = [];
+    const bad = (k, m) => errs.push(`${k}: ${m}`);
+    if (!isObj(s)) return ["settings: not an object"];
+    for (const [k, [lo, hi]] of Object.entries(RANGES)) { const v = get(s, k); if (!isNum(v) || v < lo || v > hi) bad(k, `must be a number from ${lo} to ${hi}`); }
+    if (!Array.isArray(s.watchlist) || s.watchlist.length > 150 || s.watchlist.some((t) => typeof t !== "string" || !TICKER.test(t))) bad("watchlist", "must be up to 150 tickers like AAPL or BRK.B");
+    for (const k of ["useMovers", "useMostActive", "keepScreenOn"]) if (typeof s[k] !== "boolean") bad(k, "must be true or false");
+    if (!isObj(s.paper) || !["risk", "fixed"].includes(s.paper.sizing)) bad("paper.sizing", 'must be "risk" or "fixed"');
+    if (!isObj(s.paper) || typeof s.paper.fractional !== "boolean") bad("paper.fractional", "must be true or false");
+    if (isObj(s.limits) && isNum(s.limits.flattenMin) && isNum(s.limits.noEntryLastMin) && s.limits.noEntryLastMin <= s.limits.flattenMin) bad("limits.noEntryLastMin", "must be more than limits.flattenMin");
+    if (!isObj(s.strategies) || !Object.keys(s.strategies).length) bad("strategies", "need at least one");
+    else for (const [name, p] of Object.entries(s.strategies)) {
+      if (!/^[a-z][a-z0-9_]{0,30}$/.test(name)) { bad(`strategies.${name}`, "name must be lower-case letters, digits, _"); continue; }
+      if (!isObj(p)) { bad(`strategies.${name}`, "must be an object"); continue; }
+      const kind = p.base || name;
+      if (p.base !== undefined && (!BASES.includes(p.base) || !s.strategies[p.base])) bad(`strategies.${name}.base`, "must be one of the base strategies");
+      if (p.base === undefined && !BASES.includes(name)) bad(`strategies.${name}`, "unknown strategy (copies need a base)");
+      if (typeof p.enabled !== "boolean") bad(`strategies.${name}.enabled`, "must be true or false");
+      if (p.label !== undefined && (typeof p.label !== "string" || p.label.length > 60)) bad(`strategies.${name}.label`, "must be a short name");
+      if (p.notes !== undefined && (typeof p.notes !== "string" || p.notes.length > 200)) bad(`strategies.${name}.notes`, "must be at most 200 characters");
+      if (p.marketFilter !== undefined && typeof p.marketFilter !== "boolean") bad(`strategies.${name}.marketFilter`, "must be true or false");
+      for (const [k, v] of Object.entries(p)) {
+        if (["enabled", "base", "label", "notes", "marketFilter"].includes(k)) continue;
+        const r = PARAM_RANGES[k];
+        if (!r) { bad(`strategies.${name}.${k}`, "unknown setting"); continue; }
+        if (!isNum(v) || v < r[0] || v > r[1]) bad(`strategies.${name}.${k}`, `must be a number from ${r[0]} to ${r[1]}`);
+      }
+      void kind;
+    }
+    return errs;
+  }
+  // repair saved settings: merge with defaults, then put back the default for anything invalid
+  function repairSettings(saved) {
+    let s = deepMerge(DEFAULTS, isObj(saved) ? saved : {});
+    const fixed = [];
+    for (let pass = 0; pass < 3; pass++) {
+      const errs = validateSettings(s);
+      if (!errs.length) break;
+      for (const e of errs) {
+        const path = e.split(":")[0];
+        const parts = path.split(".");
+        if (parts[0] === "strategies" && parts.length >= 2) {
+          const name = parts[1];
+          if (parts.length === 2 || !DEFAULTS.strategies[name]) { if (DEFAULTS.strategies[name]) s.strategies[name] = clone(DEFAULTS.strategies[name]); else delete s.strategies[name]; }
+          else { const dv = get(DEFAULTS, path); if (dv === undefined) delete s.strategies[name][parts[2]]; else setp(s, path, clone(dv)); }
+        } else { const dv = get(DEFAULTS, path); if (dv !== undefined) setp(s, path, clone(dv)); }
+        fixed.push(path);
+      }
+    }
+    if (validateSettings(s).length) { s = clone(DEFAULTS); fixed.push("all settings"); }
+    return { settings: s, fixed: uniq(fixed) };
+  }
+
+  // ------------------------------------------------------------------ data access
+  class Api {
+    constructor(bot) { this.bot = bot; }
+    async get(url, auth = true, timeoutMs = 15000) {
+      const b = this.bot, keys = b.keys;
+      if (auth && !keys) throw Object.assign(new Error("no Alpaca keys"), { code: "nokeys" });
+      const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const host = new URL(url).host, service = host === "data.alpaca.markets" ? "Alpaca" : "the exchange-rate service";
+      const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+      if (auth) b.noteCall();
+      let r;
+      try {
+        r = await b.fetch(url, { headers: auth ? { "APCA-API-KEY-ID": keys.id, "APCA-API-SECRET-KEY": keys.secret, Accept: "application/json" } : { Accept: "application/json" },
+          signal: ctl ? ctl.signal : undefined, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+      } catch (e) {
+        throw Object.assign(new Error(e && e.name === "AbortError" ? "timed out" : "no connection (or the browser blocked the request)"), { code: "network", service });
+      } finally { if (timer) clearTimeout(timer); }
+      if (!r.ok) {
+        const alp = service === "Alpaca";
+        throw Object.assign(new Error(`${r.status} from ${host}`), { code: alp && r.status === 401 ? "auth" : alp && r.status === 403 ? "forbidden" : alp && r.status === 429 ? "rate" : "http", status: r.status, service });
+      }
+      try { return await r.json(); } catch { throw Object.assign(new Error("unreadable reply"), { code: "shape", service }); }
+    }
+    async snapshots(symbols) {
+      const out = {};
+      for (let i = 0; i < symbols.length; i += 100) {
+        const chunk = symbols.slice(i, i + 100);
+        const d = await this.get(`${DATA}/v2/stocks/snapshots?symbols=${encodeURIComponent(chunk.join(","))}&feed=iex`);
+        if (!isObj(d)) throw Object.assign(new Error("unexpected price reply"), { code: "shape" });
+        for (const s of chunk) if (isObj(d[s])) out[s] = d[s];
+      }
+      return out;
+    }
+    async bars(symbols, timeframe, startIso, adjustment = "raw", endIso = null) {
+      const out = {};
+      for (let i = 0; i < symbols.length; i += 100) Object.assign(out, await this.barsChunk(symbols.slice(i, i + 100), timeframe, startIso, adjustment, endIso)); // short addresses, like price requests
+      return out;
+    }
+    async barsChunk(symbols, timeframe, startIso, adjustment, endIso) {
+      const out = {};
+      let token = null, pages = 0;
+      do {
+        const u = `${DATA}/v2/stocks/bars?symbols=${encodeURIComponent(symbols.join(","))}&timeframe=${timeframe}&start=${encodeURIComponent(startIso)}` +
+          `${endIso ? `&end=${encodeURIComponent(endIso)}` : ""}&limit=10000&adjustment=${adjustment}&feed=iex&sort=asc${token ? `&page_token=${encodeURIComponent(token)}` : ""}`;
+        const d = await this.get(u);
+        if (!isObj(d) || (d.bars !== null && d.bars !== undefined && !isObj(d.bars))) throw Object.assign(new Error("unexpected bars reply"), { code: "shape" });
+        for (const [s, arr] of Object.entries(d.bars || {})) if (Array.isArray(arr)) out[s] = (out[s] || []).concat(arr);
+        token = typeof d.next_page_token === "string" && d.next_page_token ? d.next_page_token : null;
+      } while (token && ++pages < 30);
+      if (token) this.bot.log("warn", `${timeframe} price history was cut short after 30 pages: some stocks may be missing it this time`);
+      return out;
+    }
+    async movers(top) {
+      const d = await this.get(`${DATA}/v1beta1/screener/stocks/movers?top=${top}`);
+      if (!isObj(d) || !Array.isArray(d.gainers)) throw Object.assign(new Error("unexpected movers reply"), { code: "shape" });
+      return d.gainers;
+    }
+    async mostActive(top) {
+      const d = await this.get(`${DATA}/v1beta1/screener/stocks/most-actives?by=volume&top=${top}`);
+      if (!isObj(d) || !Array.isArray(d.most_actives)) throw Object.assign(new Error("unexpected most-actives reply"), { code: "shape", service: "Alpaca" });
+      return d.most_actives;
+    }
+    async usdGbp() {
+      let last = null;
+      for (const [url, source] of FX_SOURCES) {
+        try {
+          const d = await this.get(url, false, 8000);
+          const r = isNum(d && d.rate) ? d.rate : d && isObj(d.rates) ? num(d.rates.GBP, NaN) : d && isObj(d.usd) ? num(d.usd.gbp, NaN) : NaN;
+          if (r > 0.3 && r < 3) return { rate: r, date: d && typeof d.date === "string" ? d.date.slice(0, 10) : null, source };
+          last = Object.assign(new Error("unexpected exchange-rate reply"), { code: "shape", service: "the exchange-rate service" });
+        } catch (e) { last = e; }
+      }
+      throw last;
+    }
+  }
+
+  // ------------------------------------------------------------------ strategies (signal only; risk checks and fills come later)
+  // c = { sym, price, prevClose, dayOpen, bars (completed 5-min bars today), daily (completed daily closes), ses }
+  const SIGNALS = {
+    momentum(c, p) {
+      if (c.ses.sinceOpen < p.startMin || c.ses.sinceOpen > p.endMin) return null;
+      const B = c.bars; if (B.length < p.breakoutBars + 2 || !(c.prevClose > 0)) return null;
+      const chg = (c.price / c.prevClose - 1) * 100; if (chg < p.minDayChgPct) return null;
+      const vw = vwap(B); if (!vw || c.price <= vw) return null;
+      const hi = Math.max(...B.slice(-p.breakoutBars).map((b) => b.h)); if (c.price <= hi) return null;
+      // volume of the last 15 minutes against the same 15 minutes yesterday (time-of-day fair); today's typical bar if yesterday is unknown
+      const rv = c.relVol(3); if (!rv || rv.ratio < p.volMult) return null;
+      return { why: `up ${chg.toFixed(1)}% today, broke ${p.breakoutBars * 5}-min high ${hi.toFixed(2)}, above VWAP, volume ${rv.ratio.toFixed(1)}× ${rv.basis === "yesterday" ? "yesterday's at this time" : "today's typical"}`,
+        stopPct: p.stopPct, targetPct: p.targetPct, f: { dayChgPct: chg, vwapDistPct: (c.price / vw - 1) * 100, relVol: rv.ratio, rvolBasis: rv.basis } };
+    },
+    pullback(c, p) {
+      if (c.ses.sinceOpen < p.startMin || c.ses.sinceOpen > p.endMin) return null;
+      const B = c.bars; if (B.length < p.emaLen + 4 || !(c.prevClose > 0)) return null;
+      const chg = (c.price / c.prevClose - 1) * 100; if (chg < p.minDayChgPct) return null;
+      const vw = vwap(B); if (!vw || c.price <= vw) return null;
+      const closes = B.map((b) => b.c), e = ema(closes, p.emaLen), e3 = ema(closes.slice(0, -3), p.emaLen);
+      if (!e || !e3 || e <= e3) return null; // short average must be rising
+      const last = B[B.length - 1];
+      if (last.l > e * (1 + p.touchPct / 100) || last.l < vw * 0.995) return null; // dipped to the average, not below VWAP
+      if (c.price <= last.h) return null; // bounce: back above the dip bar's high
+      return { why: `up ${chg.toFixed(1)}% today, dipped to its ${p.emaLen}-bar average ${e.toFixed(2)} and bounced`, stopPct: p.stopPct, targetPct: p.targetPct,
+        f: { dayChgPct: chg, vwapDistPct: (c.price / vw - 1) * 100 } };
+    },
+    orb(c, p) {
+      if (c.ses.sinceOpen < p.rangeMin || c.ses.sinceOpen > p.rangeMin + p.windowMin) return null;
+      const end = c.ses.openAt + p.rangeMin * 60;
+      const R = c.bars.filter((b) => b.ts < end); if (R.length < Math.max(1, p.rangeMin / 5 - 1)) return null;
+      const hi = Math.max(...R.map((b) => b.h)), lo = Math.min(...R.map((b) => b.l));
+      if (!(c.price > hi * 1.001) || c.price > hi * 1.01) return null; // just broken out, not already far away
+      // wait for the first 5-min bar after the range to finish, and check its volume (no unfiltered buys in the riskiest minutes)
+      const after = c.bars.filter((b) => b.ts >= end); if (!after.length) return null;
+      const rv = c.relVol(1); if (!rv || rv.ratio < p.volMult) return null;
+      let stop = (hi + lo) / 2;
+      if ((c.price - stop) / c.price * 100 > p.maxRiskPct) stop = c.price * (1 - p.maxRiskPct / 100);
+      const risk = c.price - stop; if (!(risk > 0)) return null;
+      return { why: `broke the first-${p.rangeMin}-min high ${hi.toFixed(2)} (range ${lo.toFixed(2)}–${hi.toFixed(2)})`, stopPrice: stop,
+        targetPrice: c.price + p.rrTarget * risk, oncePerDay: true, f: { rangePct: (hi / lo - 1) * 100, relVol: rv.ratio, rvolBasis: rv.basis, dayChgPct: c.prevClose > 0 ? (c.price / c.prevClose - 1) * 100 : null } };
+    },
+    swing_rsi(c, p) {
+      if (c.ses.toClose > 30 || c.ses.toClose <= c.flattenMin) return null; // decides in the last half hour, like a buy at the close
+      const closes = c.daily.concat([c.price]);
+      if (closes.length < p.smaLong + 1) return null;
+      const long = sma(closes, p.smaLong); if (!(c.price > long)) return null;
+      const r = rsi(closes.slice(-(p.rsiLen * 10 + 1)), p.rsiLen); if (r === null || r >= p.rsiBelow) return null;
+      return { why: `above its ${p.smaLong}-day average, ${p.rsiLen}-day RSI ${r.toFixed(1)} (oversold)`, stopPct: p.stopPct, targetPct: 0, swing: true,
+        f: { rsi: r, oversold: (p.rsiBelow - r) / p.rsiBelow, longDistPct: (c.price / long - 1) * 100 } };
+    },
+  };
+
+  // ------------------------------------------------------------------ the bot
+  class Bot {
+    constructor(opts = {}) {
+      this.fetch = opts.fetch || (typeof fetch !== "undefined" ? fetch.bind(globalThis) : null);
+      this.clock = opts.clock || (() => Date.now() / 1000);
+      this.ms = opts.msClock || (() => (typeof performance !== "undefined" ? performance.now() : Date.now()));
+      this.storage = opts.storage || null;
+      this.api = new Api(this);
+      this.onChange = () => {};
+      this.running = false; this.busy = false; this.fastBusy = false;
+      this.snaps = {}; this.bars = {}; this.barsAt = 0; this.barsDate = null; this.barsSyms = new Set();
+      this.daily = {}; this.dailyDate = null; this.movers = []; this.moversAt = 0; this.moversOff = null;
+      this.actives = []; this.activesAt = 0; this.activesOff = null; this.prevVol = {}; this.prevVolSyms = new Set(); this.prevDate = null; this.prevAt = 0;
+      this.fx = null; this.fxAt = 0; this.fxOkAt = 0;
+      this.calls = []; this.outage = {}; this.authError = null; this.backoffUntil = 0;
+      this.rejSeen = new Map(); this.lastTick = null; this.saveError = null; this.lastSaveBytes = 0; this.loadWarning = null;
+      this.keys = null;
+      this.load();
+    }
+    // ---------------------------------------------------------------- state
+    fresh() {
+      return { stateVersion: STATE_VERSION, settings: clone(DEFAULTS), positions: [], accounts: {}, archive: {}, events: [], rej: {}, diag: {}, kill: false,
+        nextId: 1, createdAt: this.clock(), noteMeta: {}, lastExit: {}, wasRunning: false, settingsRev: 2 };
+    }
+    load() {
+      let st = null, raw = null;
+      try { raw = this.storage ? this.storage.getItem(KEY) : null; } catch { raw = null; }
+      if (raw) {
+        try { st = JSON.parse(raw); } catch { st = null; }
+        if (!isObj(st)) {
+          try { this.storage.setItem(`${KEY}_unreadable_${Math.floor(this.clock())}`, raw); } catch { /* full: nothing more to do */ }
+          this.loadWarning = "Saved data couldn't be read, so Stockbot started fresh (a copy of the old data was kept).";
+        }
+      }
+      this.state = isObj(st) ? this.sanitize(st) : this.fresh();
+      try { const k = this.storage && this.storage.getItem(KEYS_KEY); const o = k ? JSON.parse(k) : null; if (isObj(o) && typeof o.id === "string" && typeof o.secret === "string" && this.checkKeys(o.id, o.secret).ok) this.keys = { id: o.id, secret: o.secret }; } catch { /* no keys */ }
+      this.ensureAccounts();
+    }
+    sanitize(st) {
+      const s = this.fresh();
+      const rep = repairSettings(migrateSettings(isObj(st.settings) ? clone(st.settings) : st.settings, num(st.settingsRev, 1)));
+      s.settings = rep.settings;
+      if (rep.fixed.length) this.loadWarning = `Some saved settings were invalid and were put back to defaults: ${rep.fixed.slice(0, 6).join(", ")}${rep.fixed.length > 6 ? "…" : ""}`;
+      const seen = new Set();
+      for (const p of Array.isArray(st.positions) ? st.positions : []) {
+        if (!isObj(p) || !Number.isInteger(p.id) || seen.has(p.id) || typeof p.symbol !== "string" || !TICKER.test(p.symbol) || typeof p.strategy !== "string") continue;
+        if (!["open", "closed"].includes(p.status)) continue;
+        if (!["qty", "entryPrice", "cost", "openedAt"].every((k) => isNum(p[k])) || !(p.qty > 0) || !(p.entryPrice > 0)) continue;
+        if (p.status === "closed" && !["exitPrice", "proceeds", "pnl", "closedAt"].every((k) => isNum(p[k]))) continue;
+        for (const k of ["stop", "target", "trailHigh", "lastPrice", "lastPriceAt", "fxIn", "fxOut", "signalPrice", "initialStop", "riskUsd", "equityAtBuy", "partialPrice", "partialAt"]) if (p[k] !== undefined && p[k] !== null && !isNum(p[k])) delete p[k];
+        for (const k of ["partialQty", "partialProceeds"]) if (p[k] !== undefined && !(isNum(p[k]) && p[k] >= 0)) p[k] = 0;
+        if (!isNum(p.initialStop) && isNum(p.stop)) p.initialStop = p.stop;
+        if (!["initial", "breakeven", "trailing"].includes(p.stopKind)) p.stopKind = "initial";
+        for (const k of ["beDone", "partialDone"]) p[k] = p[k] === true;
+        if (!isObj(p.f)) p.f = {};
+        seen.add(p.id); s.positions.push(p);
+      }
+      for (const [k, a] of Object.entries(isObj(st.accounts) ? st.accounts : {})) if (isObj(a) && isNum(a.cash) && isNum(a.start)) s.accounts[k] = { cash: a.cash, start: a.start };
+      for (const [k, a] of Object.entries(isObj(st.archive) ? st.archive : {})) if (isObj(a) && ["n", "wins", "total", "gw", "gl", "retSum"].every((f) => isNum(a[f]))) s.archive[k] = a;
+      s.events = (Array.isArray(st.events) ? st.events : []).filter((e) => isObj(e) && isNum(e.t) && typeof e.msg === "string" && typeof e.level === "string").slice(0, 400);
+      s.rej = isObj(st.rej) ? st.rej : {};
+      s.diag = isObj(st.diag) ? st.diag : {};
+      for (const k of Object.keys(s.diag)) if (!Array.isArray(s.diag[k])) delete s.diag[k];
+      s.kill = st.kill === true;
+      s.nextId = Math.max(num(st.nextId, 1), ...s.positions.map((p) => p.id + 1), 1);
+      s.createdAt = num(st.createdAt, this.clock());
+      s.noteMeta = isObj(st.noteMeta) ? st.noteMeta : {};
+      s.lastExit = isObj(st.lastExit) ? st.lastExit : {};
+      s.wasRunning = st.wasRunning === true;
+      return s;
+    }
+    ensureAccounts() {
+      for (const name of uniq([...Object.keys(this.state.settings.strategies), ...this.state.positions.map((p) => p.strategy)]))
+        if (!this.state.accounts[name]) this.state.accounts[name] = { cash: this.state.settings.paper.startingUsd, start: this.state.settings.paper.startingUsd };
+    }
+    save() {
+      if (!this.storage) return true;
+      let txt;
+      try { txt = JSON.stringify(this.state); this.storage.setItem(KEY, txt); this.saveError = null; this.lastSaveBytes = txt.length; return true; }
+      catch (e) {
+        // storage full: summarise the oldest closed trades and keep fewer log lines, then try once more
+        this.compact(true);
+        try { txt = JSON.stringify(this.state); this.storage.setItem(KEY, txt); this.saveError = null; this.lastSaveBytes = txt.length; return true; }
+        catch (e2) { this.saveError = (e2 && e2.message) || "storage full"; return false; }
+      }
+    }
+    compact(hard = false) {
+      const keep = hard ? 600 : 2000;
+      const closed = this.state.positions.filter((p) => p.status === "closed").sort((a, b) => a.closedAt - b.closedAt);
+      const drop = closed.slice(0, Math.max(0, closed.length - keep));
+      for (const p of drop) {
+        const a = (this.state.archive[p.strategy] = this.state.archive[p.strategy] || { n: 0, wins: 0, total: 0, gw: 0, gl: 0, retSum: 0 });
+        a.n++; if (p.pnl > 0) { a.wins++; a.gw += p.pnl; } else a.gl += -p.pnl; a.total += p.pnl; a.retSum += p.cost ? (p.pnl / p.cost) * 100 : 0;
+      }
+      if (drop.length) { const ids = new Set(drop.map((p) => p.id)); this.state.positions = this.state.positions.filter((p) => !ids.has(p.id)); }
+      if (hard) this.state.events = this.state.events.slice(0, 150);
+    }
+    log(level, msg) {
+      this.state.events.unshift({ t: this.clock(), level, msg: String(msg).slice(0, 400) });
+      if (this.state.events.length > 400) this.state.events.length = 400;
+    }
+    // ---------------------------------------------------------------- keys (kept in this browser only, never in the report)
+    checkKeys(id, secret) {
+      id = String(id || "").trim(); secret = String(secret || "").trim();
+      if (/^AK/i.test(id)) return { ok: false, error: "That's a LIVE (real-money) key (starts with AK). Stockbot only takes paper-account keys, which start with PK." };
+      if (!/^[A-Za-z0-9]{10,64}$/.test(id)) return { ok: false, error: "Key ID should be 10–64 letters and digits (paper keys start with PK)." };
+      if (!/^[A-Za-z0-9/+=_-]{20,128}$/.test(secret)) return { ok: false, error: "Secret should be 20–128 characters with no spaces." };
+      return { ok: true, id, secret, warn: /^PK/.test(id) ? null : "Paper-account Key IDs usually start with PK. Check this is a paper key." };
+    }
+    setKeys(id, secret) {
+      const c = this.checkKeys(id, secret);
+      if (!c.ok) return c;
+      this.keys = { id: c.id, secret: c.secret }; this.authError = null;
+      try { this.storage && this.storage.setItem(KEYS_KEY, JSON.stringify(this.keys)); } catch { return { ok: false, error: "Couldn't save the keys (browser storage full or blocked)." }; }
+      this.log("info", `Alpaca keys saved (${c.id.slice(0, 4)}…${c.id.slice(-4)})`);
+      this.onChange();
+      return { ok: true, warn: c.warn };
+    }
+    clearKeys() { this.keys = null; try { this.storage && this.storage.removeItem(KEYS_KEY); } catch { /* ignore */ } this.log("info", "Alpaca keys removed from this browser"); this.onChange(); }
+    keyHint() { return this.keys ? `${this.keys.id.slice(0, 4)}…${this.keys.id.slice(-4)}` : null; }
+    async testConnection() {
+      if (!this.keys) return { ok: false, msg: "Add your Alpaca paper keys first." };
+      try {
+        const s = await this.api.snapshots(["SPY"]);
+        const t = s.SPY && s.SPY.latestTrade;
+        this.authError = null;
+        return t && isNum(t.p) ? { ok: true, msg: `Connected. SPY last traded at $${t.p.toFixed(2)} (${new Date(toTime(t.t) * 1000).toLocaleString()}).` } : { ok: true, msg: "Connected, but no SPY price came back." };
+      } catch (e) { return { ok: false, msg: this.explain(e) }; }
+    }
+    explain(e) {
+      const c = e && e.code;
+      return c === "auth" ? "Alpaca rejected the keys (401). Check the Key ID and Secret, and that they're for the paper account."
+        : c === "forbidden" ? "Alpaca says your plan doesn't include that data (403)."
+        : c === "rate" ? "Too many requests (429): Stockbot will slow down and retry."
+        : c === "network" ? `Couldn't reach ${(e && e.service) || "Alpaca"}: ${e.message}.`
+        : `${(e && e.service) === "the exchange-rate service" ? "Exchange-rate service" : "Alpaca"} problem: ${(e && e.message) || e}`;
+    }
+    // ---------------------------------------------------------------- settings
+    updateSettings(next) {
+      const errs = validateSettings(next);
+      for (const p of this.open()) if (!next.strategies[p.strategy]) errs.push(`strategies.${p.strategy}: has open positions; sell them before removing it`);
+      if (errs.length) return { ok: false, errors: errs };
+      const old = this.state.settings;
+      this.recordNotes(old, next);
+      this.state.settings = clone(next);
+      this.ensureAccounts();
+      if (JSON.stringify(old.watchlist) !== JSON.stringify(next.watchlist)) { this.barsAt = 0; this.dailyDate = null; }
+      this.log("info", "Settings saved");
+      this.save(); this.onChange();
+      return { ok: true };
+    }
+    // expectations for test copies: note whether they were written before any results
+    recordNotes(old, next) {
+      for (const [name, p] of Object.entries(next.strategies)) {
+        const before = (old.strategies[name] && old.strategies[name].notes) || "", after = p.notes || "";
+        if (before === after) continue;
+        const n = this.closedFor(name).length;
+        const meta = this.state.noteMeta[name];
+        if (!after) { delete this.state.noteMeta[name]; continue; }
+        this.state.noteMeta[name] = { at: this.clock(), tradesThen: n, late: meta ? meta.late : n > 0, changed: !!meta && (meta.changed || n > 0) };
+        if (n > 0) this.log("warn", `Expectation for ${this.label(name)} ${meta ? "changed" : "written"} after ${n} trade${n === 1 ? "" : "s"} were in`);
+      }
+    }
+    label(name) { const p = this.state.settings.strategies[name]; return (p && p.label) || (STRAT_INFO[name] && STRAT_INFO[name].label) || name; }
+    kind(name) { const p = this.state.settings.strategies[name]; return (p && p.base) || name; }
+    params(name) { const p = this.state.settings.strategies[name] || {}; return { ...(p.base ? this.state.settings.strategies[p.base] : {}), ...p }; }
+    enabled() { return Object.keys(this.state.settings.strategies).filter((k) => this.state.settings.strategies[k].enabled); }
+    setRunning(on) { this.running = !!on; this.state.wasRunning = !!on; this.log("info", on ? "Started" : "Paused"); this.save(); this.onChange(); }
+    setKill(on) { this.state.kill = !!on; this.log(on ? "warn" : "info", on ? "Kill switch ON: no new buys" : "Kill switch off"); this.save(); this.onChange(); }
+    resetPaper() {
+      const keep = this.state.settings;
+      this.state = this.fresh(); this.state.settings = keep; this.ensureAccounts();
+      for (const [name, p] of Object.entries(keep.strategies)) if (p.notes) this.state.noteMeta[name] = { at: this.clock(), tradesThen: 0, late: false, changed: false, rebased: true };
+      this.log("info", "Paper results reset"); this.save(); this.onChange();
+    }
+    // ---------------------------------------------------------------- calls, timings, outages
+    noteCall() { const n = this.clock(); this.calls.push(n); while (this.calls.length && n - this.calls[0] > 60) this.calls.shift(); }
+    callsLastMinute() { const n = this.clock(); return this.calls.filter((t) => n - t <= 60).length; }
+    timing(stage, ms, ok = true) {
+      if (!isNum(ms) || ms < 0 || ms > 864e5) return;
+      const a = (this.state.diag[stage] = this.state.diag[stage] || []);
+      a.push([Math.round(ms), ok ? 1 : 0]); if (a.length > 100) a.splice(0, a.length - 100);
+    }
+    diagnostics() {
+      return Object.entries(this.state.diag).map(([stage, a]) => ({ stage, n: a.length, failed: a.filter((x) => !x[1]).length,
+        median: median(a.map((x) => x[0])), p90: quantile(a.map((x) => x[0]), 0.9) }));
+    }
+    async timed(stage, fn) {
+      const t0 = this.ms();
+      try { const r = await fn(); this.timing(stage, this.ms() - t0, true); this.serviceOk(stage); return r; }
+      catch (e) { this.timing(stage, this.ms() - t0, false); this.serviceFail(stage, e); throw e; }
+    }
+    serviceOk(stage) { const o = this.outage[stage]; if (o && o.since) this.log("info", `${stage}: working again`); delete this.outage[stage]; }
+    serviceFail(stage, e) {
+      const o = (this.outage[stage] = this.outage[stage] || { n: 0, since: this.clock() }), msg = this.explain(e);
+      o.n++;
+      if (o.n === 1 || msg !== o.msg) this.log("warn", `${stage}: ${msg}`); // once per kind of problem, not every scan
+      o.msg = msg;
+      if (e && e.code === "auth") { this.authError = o.msg; }
+      if (e && e.code === "rate") this.backoffUntil = this.clock() + 60;
+    }
+    // ---------------------------------------------------------------- refusals ("why not bought")
+    recordRejection(strategy, sym, stage, rule) {
+      const day = session(this.clock()).date, k = `${stage}|${rule}`;
+      const D = (this.state.rej[day] = this.state.rej[day] || {});
+      const r = (D[k] = D[k] || { stage, rule, n: 0, d: 0 });
+      r.n++;
+      const sk = `${strategy}|${sym}|${k}`, last = this.rejSeen.get(sk);
+      if (!last || this.clock() - last > 600) { r.d++; this.rejSeen.set(sk, this.clock()); }
+      const days = Object.keys(this.state.rej).sort(); while (days.length > 14) delete this.state.rej[days.shift()];
+    }
+    rejectionSummary(days = 1) {
+      const today = session(this.clock()).date, out = {};
+      for (const [day, D] of Object.entries(this.state.rej)) {
+        if (day < addDays(today, -(days - 1))) continue;
+        for (const r of Object.values(D)) { const k = `${r.stage}|${r.rule}`; const o = (out[k] = out[k] || { stage: r.stage, rule: r.rule, count: 0, distinct: 0 }); o.count += r.n; o.distinct += r.d; }
+      }
+      return Object.values(out).sort((a, b) => b.count - a.count);
+    }
+    // ---------------------------------------------------------------- market status
+    session(t) { return session(t === undefined ? this.clock() : t); }
+    // ---------------------------------------------------------------- positions & accounts
+    open(name) { return this.state.positions.filter((p) => p.status === "open" && (!name || p.strategy === name)); }
+    closedFor(name) { return this.state.positions.filter((p) => p.status === "closed" && p.strategy === name); }
+    priceOf(sym) {
+      const s = this.snaps[sym]; if (!s) return null;
+      const t = s.latestTrade;
+      return t && isNum(t.p) && t.p > 0 ? { price: t.p, at: toTime(t.t) } : null;
+    }
+    valueNow(p) { const px = isNum(p.lastPrice) ? p.lastPrice : p.entryPrice; return p.qty * px; }
+    // paper fills: the IEX quote when it's fresh and sensible; otherwise the last trade plus an estimated half-spread. Then slippage.
+    fill(sym, side, ref, limit = false) {
+      const P = this.state.settings.paper, s = this.snaps[sym], q = s && s.latestQuote, now = this.clock();
+      let px = null, quoted = false;
+      if (q && q.bp > 0 && q.ap > 0 && q.ap >= q.bp && now - num(toTime(q.t), 0) <= 120) {
+        const mid = (q.ap + q.bp) / 2, sp = ((q.ap - q.bp) / mid) * 100, cand = side === "buy" ? q.ap : q.bp;
+        if (sp <= P.maxSpreadPct && Math.abs(cand / ref - 1) <= 0.02) { px = cand; quoted = true; }
+      }
+      if (px === null) px = ref * (1 + (side === "buy" ? 1 : -1) * (P.estSpreadPct / 200));
+      if (limit && side === "sell") px = Math.min(px, ref); // a resting sell order fills at its price, not higher
+      px *= 1 + (side === "buy" ? 1 : -1) * (P.slippagePct / 100);
+      return { price: px, quoted };
+    }
+    todayTrades(name, date) { return this.state.positions.filter((p) => p.strategy === name && session(p.openedAt).date === date); }
+    dayPnl(name, date) {
+      let realised = 0, openLoss = 0;
+      for (const p of this.state.positions) if (p.strategy === name) {
+        if (p.status === "closed" && session(p.closedAt).date === date) realised += p.pnl;
+        if (p.status === "open") openLoss += Math.min(0, this.unrealisedOf(p));
+      }
+      return { realised, openLoss, total: realised + openLoss };
+    }
+    // ---------------------------------------------------------------- one full scan
+    async tick() {
+      if (this.busy) return null;
+      this.busy = true;
+      const t0 = this.ms(), now = this.clock(), S = this.state.settings, ses = session(now);
+      const st = { at: now, open: ses.open, candidates: 0, signals: 0, buys: 0, sells: 0, rejected: 0 };
+      let ok = true;
+      try {
+        if (!ses.known) st.calendarOld = true;
+        if (!this.keys) { st.noKeys = true; return st; }
+        if (this.authError) { st.authError = true; return st; }
+        if (now < this.backoffUntil) { st.backoff = true; return st; }
+        if (now >= (this.fxNext || 0)) { // every 30 min; after a failure, try again in 2 min
+          this.fxAt = now;
+          try { const r = await this.timed("exchange rate", () => this.api.usdGbp()); this.fx = r; this.fxOkAt = now; this.fxNext = now + 1800; }
+          catch { this.fxNext = now + 120; /* keep the last rate */ }
+        }
+        const held = uniq(this.open().map((p) => p.symbol));
+        if (!ses.open) {
+          // closed: refresh held prices now and then, for valuations (after-hours prices on IEX)
+          if (held.length && (!this.closedAt || now - this.closedAt >= 900)) {
+            this.closedAt = now;
+            const snaps = await this.timed("prices", () => this.api.snapshots(held));
+            Object.assign(this.snaps, snaps); this.markPrices(now);
+          }
+          return st;
+        }
+        if (S.useMovers && this.moversOff !== ses.date && now - this.moversAt >= 300) {
+          this.moversAt = now;
+          try {
+            const g = await this.timed("movers", () => this.api.movers(S.moversTop));
+            this.movers = g.filter((m) => isObj(m) && typeof m.symbol === "string" && TICKER.test(m.symbol) && num(m.price) >= S.minPrice).map((m) => m.symbol);
+          } catch (e) {
+            if (e && (e.code === "forbidden" || e.status === 404)) { this.moversOff = ses.date; this.log("warn", "Top movers list isn't available on this Alpaca plan: using your watchlist only today"); }
+          }
+        }
+        if (S.useMostActive && this.activesOff !== ses.date && now - this.activesAt >= 300) {
+          this.activesAt = now;
+          try {
+            const a = await this.timed("most active", () => this.api.mostActive(S.mostActiveTop));
+            this.actives = a.filter((m) => isObj(m) && typeof m.symbol === "string" && TICKER.test(m.symbol)).map((m) => m.symbol);
+          } catch (e) {
+            if (e && (e.code === "forbidden" || e.status === 404)) { this.activesOff = ses.date; this.log("warn", "Most-active list isn't available on this Alpaca plan: skipped today"); }
+          }
+        }
+        // held stocks always first (their prices are needed to sell), then SPY, your watchlist, the most active and the top gainers
+        const universe = uniq([...held, "SPY", ...S.watchlist, ...(S.useMostActive ? this.actives : []), ...(S.useMovers ? this.movers : [])]).slice(0, Math.max(S.maxUniverse, held.length + 1));
+        const snaps = await this.timed("prices", () => this.api.snapshots(universe));
+        this.snaps = snaps; this.snapsAt = now;
+        this.markPrices(now);
+        st.candidates = Object.keys(snaps).length;
+        const sps = universe.map((s) => this.spreadPct(s)).filter((x) => x !== null);
+        st.spread = sps.length ? { median: median(sps), p90: quantile(sps, 0.9), n: sps.length, under: sps.filter((x) => x <= 0.1).length } : null;
+        st.mix = { watchlist: S.watchlist.length, active: S.useMostActive ? this.actives.length : 0, movers: S.useMovers ? this.movers.length : 0, cap: S.maxUniverse };
+        const missing = universe.some((s) => !this.barsSyms.has(s));
+        // 5-minute bars: fetched again shortly after each 5-minute mark (so a just-finished bar is included)
+        if (this.barsDate !== ses.date || Math.floor((now - 15) / 300) !== Math.floor((this.barsAt - 15) / 300) || missing) {
+          try {
+            const b = await this.timed("5-min bars", () => this.api.bars(universe, "5Min", new Date(ses.openAt * 1000).toISOString()));
+            this.bars = {};
+            for (const [s, arr] of Object.entries(b)) this.bars[s] = arr.filter((x) => isObj(x) && ["o", "h", "l", "c", "v"].every((k) => isNum(x[k]))).map((x) => ({ ...x, ts: toTime(x.t) })).filter((x) => isNum(x.ts));
+            this.barsAt = now; this.barsDate = ses.date; this.barsSyms = new Set(universe);
+          } catch { /* signals that need bars wait for the next try */ }
+        }
+        if (this.prevDate !== ses.date) { this.prevVol = {}; this.prevVolSyms = new Set(); this.prevDate = ses.date; this.prevAt = 0; }
+        const needPrev = universe.filter((s) => !this.prevVolSyms.has(s));
+        if (needPrev.length && now - this.prevAt >= 300) {
+          this.prevAt = now;
+          const pd = prevTradingDay(ses.date), pOpen = etToEpoch(pd, OPEN_MIN), pClose = etToEpoch(pd, dayInfo(pd).closeMin);
+          try {
+            const b = await this.timed("yesterday's volume", () => this.api.bars(needPrev, "5Min", new Date(pOpen * 1000).toISOString(), "raw", new Date((pClose - 1) * 1000).toISOString()));
+            for (const s of needPrev) {
+              const m = {};
+              for (const x of b[s] || []) { const t = toTime(x && x.t); if (isNum(t) && isNum(x.v) && t >= pOpen && t < pClose) m[Math.round((t - pOpen) / 300)] = x.v; }
+              if (Object.keys(m).length) this.prevVol[s] = m;
+              this.prevVolSyms.add(s);
+            }
+          } catch { /* the volume check falls back to today's typical bar */ }
+        }
+        const swingOn = this.enabled().some((k) => this.kind(k) === "swing_rsi");
+        if (swingOn && this.dailyDate !== ses.date) {
+          const syms = uniq([...S.watchlist, ...this.open().filter((p) => this.kind(p.strategy) === "swing_rsi").map((p) => p.symbol)]);
+          try {
+            const b = await this.timed("daily bars", () => this.api.bars(syms, "1Day", addDays(ses.date, -400), "split"));
+            this.daily = {};
+            for (const [s, arr] of Object.entries(b)) this.daily[s] = arr.filter((x) => isObj(x) && isNum(x.c) && x.c > 0 && typeof x.t === "string" && session(toTime(x.t) || 0).date < ses.date).map((x) => x.c);
+            this.dailyDate = ses.date;
+          } catch { /* retried next scan */ }
+        }
+        this.manage(ses, now, st);
+        if (!this.state.kill) this.entries(universe, ses, now, st);
+      } catch (e) {
+        ok = false;
+        st.error = this.explain(e);
+      } finally {
+        if (!st.noKeys && !st.authError && !st.backoff) this.timing("whole scan", this.ms() - t0, ok);
+        this.lastTick = st;
+        this.busy = false;
+        this.save(); this.onChange();
+      }
+      return st;
+    }
+    // quick check of open positions between scans (stops and targets)
+    async fastCheck() {
+      if (this.busy || this.fastBusy || !this.keys || this.authError || this.clock() < this.backoffUntil) return null;
+      const ses = session(this.clock()); if (!ses.open) return null;
+      const held = uniq(this.open().map((p) => p.symbol)); if (!held.length) return null;
+      this.fastBusy = true;
+      const st = { sells: 0 };
+      try {
+        const snaps = await this.timed("quick position check", () => this.api.snapshots(held));
+        Object.assign(this.snaps, snaps);
+        this.markPrices(this.clock());
+        this.manage(session(this.clock()), this.clock(), st);
+      } catch { /* counted in diagnostics */ } finally {
+        this.fastBusy = false;
+        if (st.sells) this.save(); this.onChange();
+      }
+      return st;
+    }
+    markPrices(now) {
+      for (const p of this.open()) {
+        const q = this.priceOf(p.symbol);
+        if (q && (!isNum(p.lastPriceAt) || num(q.at, 0) >= p.lastPriceAt - 1)) { p.lastPrice = q.price; p.lastPriceAt = num(q.at, now); }
+      }
+    }
+    // exits. Order inside one check is cautious: the stop first (if the same minute touched both sides, assume the worse),
+    // then the target (using the minute's high: a resting sell order would have filled), then the ratchets for the next check.
+    manage(ses, now, st) {
+      const L = this.state.settings.limits, fee = this.state.settings.paper.fxFeePct / 100;
+      for (const p of this.open()) {
+        const P = this.params(p.strategy), kind = this.kind(p.strategy), q = this.priceOf(p.symbol);
+        const fresh = q && now - num(q.at, 0) <= L.staleSec;
+        const intraday = STRAT_INFO[kind] ? STRAT_INFO[kind].intraday : true;
+        if (intraday && ses.toClose <= L.flattenMin) {
+          const ref = fresh ? q.price : num(p.lastPrice, p.entryPrice);
+          this.sell(p, ref, fresh ? "end of day (no overnight holds)" : "end of day (last known price: no fresh trade)", st);
+          continue;
+        }
+        if (!fresh) continue;
+        const px = q.price;
+        const bar = this.snaps[p.symbol] && this.snaps[p.symbol].minuteBar, barT = bar ? toTime(bar.t) : null;
+        const recent = bar && barT && barT >= p.openedAt && now - barT <= 120;
+        const lo = recent && isNum(bar.l) ? Math.min(px, bar.l) : px, hi = recent && isNum(bar.h) ? Math.max(px, bar.h) : px;
+        const stopWhy = () => (p.stopKind === "trailing" ? "trailing stop" : p.stopKind === "breakeven" ? "breakeven stop (costs covered)" : "stop loss");
+        if (isNum(p.stop) && lo <= p.stop) { this.sell(p, Math.min(px, p.stop), stopWhy(), st); continue; }
+        if (isNum(p.target) && p.target > 0 && hi >= p.target) { this.sell(p, p.target, "target reached", st, true); continue; }
+        p.trailHigh = Math.max(num(p.trailHigh, p.entryPrice), hi);
+        const R = p.entryPrice - num(p.initialStop, num(p.stop, p.entryPrice * 0.98));
+        if (P.partialPct > 0 && P.partialAtR > 0 && !p.partialDone && R > 0 && hi >= p.entryPrice + P.partialAtR * R)
+          this.sellPart(p, P.partialPct / 100, p.entryPrice + P.partialAtR * R, `${P.partialPct}% sold at +${P.partialAtR}R`, st);
+        if (P.breakevenAtR > 0 && !p.beDone && R > 0 && p.trailHigh >= p.entryPrice + P.breakevenAtR * R) {
+          const be = p.entryPrice * (1 + 2 * fee + 0.001); // break-even after the currency fee both ways, plus a little
+          if (!isNum(p.stop) || be > p.stop) { p.stop = be; p.stopKind = "breakeven"; }
+          p.beDone = true;
+        }
+        const trail = p.partialDone && P.partialTrailPct > 0 ? P.partialTrailPct : P.trailPct;
+        if (trail > 0 && (p.partialDone || p.trailHigh >= p.entryPrice * (1 + P.trailAfterPct / 100))) {
+          const ts = p.trailHigh * (1 - trail / 100);
+          if (!isNum(p.stop) || ts > p.stop) { p.stop = ts; p.stopKind = "trailing"; } // the stop shown on screen is the one that will fire
+        }
+        if (isNum(p.stop) && p.stopKind !== "initial" && px <= p.stop) { this.sell(p, px, stopWhy(), st); continue; }
+        if (kind === "swing_rsi" && ses.toClose <= 30 && ses.toClose > L.flattenMin) {
+          const closes = (this.daily[p.symbol] || []).concat([px]), s5 = sma(closes, P.exitSma);
+          if (s5 && px > s5 && session(p.openedAt).date !== ses.date) { this.sell(p, px, `back above its ${P.exitSma}-day average`, st); continue; }
+          let days = 0, d = session(p.openedAt).date; while (d && d < ses.date && days < 99) { d = nextTradingDay(d); days++; }
+          if (days >= P.maxDays) { this.sell(p, px, `held ${days} trading days (limit)`, st); continue; }
+        }
+      }
+    }
+    avgExit(p) { const q = num(p.partialQty) + p.qty; return q > 0 ? (num(p.partialQty) * num(p.partialPrice, p.exitPrice) + p.qty * p.exitPrice) / q : p.exitPrice; } // both sales together
+    netValue(p) { return p.qty * (isNum(p.lastPrice) ? p.lastPrice : p.entryPrice) * (1 - this.state.settings.paper.fxFeePct / 100); } // after the sell-side fee
+    unrealisedOf(p) { return this.netValue(p) + num(p.partialProceeds) - p.cost; }
+    sellPart(p, frac, ref, why, st) {
+      const P = this.state.settings.paper;
+      let q = p.qty * frac; q = P.fractional ? Math.floor(q * 1e4) / 1e4 : Math.floor(q);
+      p.partialDone = true;
+      if (!(q > 0) || q >= p.qty) return;
+      const f = this.fill(p.symbol, "sell", ref, true), gross = q * f.price, fxo = gross * (P.fxFeePct / 100), proceeds = gross - fxo;
+      p.qty = Math.round((p.qty - q) * 1e8) / 1e8; p.partialQty = num(p.partialQty) + q; p.partialProceeds = num(p.partialProceeds) + proceeds;
+      p.partialPrice = f.price; p.partialAt = this.clock(); p.fxOut = num(p.fxOut) + fxo;
+      this.state.accounts[p.strategy].cash += proceeds;
+      if (st) st.sells = (st.sells || 0) + 1;
+      this.log("win", `PART SELL ${p.symbol} [${this.label(p.strategy)}] ${why}: $${proceeds.toFixed(2)} back; rest rides with a trailing stop`);
+    }
+    sell(p, ref, reason, st, limit = false) {
+      if (p.status !== "open") return;
+      const P = this.state.settings.paper, f = this.fill(p.symbol, "sell", ref, limit), gross = p.qty * f.price, fxOut = gross * (P.fxFeePct / 100);
+      p.exitPrice = f.price; p.exitRef = ref; p.exitQuoted = f.quoted; p.fxOut = num(p.fxOut) + fxOut;
+      const last = gross - fxOut;
+      p.proceeds = last + num(p.partialProceeds); p.pnl = p.proceeds - p.cost; p.closedAt = this.clock(); p.status = "closed"; p.exitReason = reason;
+      this.state.accounts[p.strategy].cash += last;
+      this.state.lastExit[`${p.strategy}|${p.symbol}`] = p.closedAt;
+      if (st) st.sells = (st.sells || 0) + 1;
+      this.log(p.pnl > 0 ? "win" : "loss", `SELL ${p.symbol} [${this.label(p.strategy)}] ${reason}: ${p.pnl >= 0 ? "+" : "−"}$${Math.abs(p.pnl).toFixed(2)} (${((p.pnl / p.cost) * 100).toFixed(2)}%)`);
+    }
+    sellNow(id, batch = false) {
+      const p = this.state.positions.find((x) => x.id === id && x.status === "open"); if (!p) return false;
+      const q = this.priceOf(p.symbol); const ref = q ? q.price : num(p.lastPrice, p.entryPrice);
+      this.sell(p, ref, q ? "sold by you" : "sold by you (last known price)");
+      if (!batch) { this.save(); this.onChange(); }
+      return true;
+    }
+    sellAll() {
+      let n = 0;
+      for (const p of this.open()) if (this.sellNow(p.id, true)) n++;
+      if (n) this.log("warn", `Sold all ${n} paper position${n === 1 ? "" : "s"}`);
+      this.save(); this.onChange(); // one save for the lot
+      return n;
+    }
+    // market mood for strategies with the market filter: SPY above its average price, not down 0.3%+, short trend up
+    regime(now) {
+      const q = this.priceOf("SPY"), sn = this.snaps.SPY, B = this.completed("SPY", now), unknown = { ok: null, chg: null, why: "market direction unknown (no SPY data)" };
+      if (!q || !sn || !B.length) return unknown;
+      const vw = vwap(B), pc = sn.prevDailyBar && isNum(sn.prevDailyBar.c) && sn.prevDailyBar.c > 0 ? sn.prevDailyBar.c : null;
+      if (!vw || !pc) return unknown;
+      const chg = (q.price / pc - 1) * 100;
+      if (q.price <= vw) return { ok: false, chg, why: "market (SPY) below its average price today" };
+      if (chg <= -0.3) return { ok: false, chg, why: "market (SPY) down 0.3% or more today" };
+      const closes = B.map((b) => b.c);
+      if (closes.length >= 20 && ema(closes, 9) <= ema(closes, 20)) return { ok: false, chg, why: "market (SPY) short-term trend down (9-bar average under 20-bar)" };
+      return { ok: true, chg, why: null };
+    }
+    // relative volume of the last n finished 5-min bars: against yesterday at the same times of day when known
+    // (fair all day: no opening-rush distortion), otherwise against today's typical bar (median, first bar left out)
+    relVol(sym, B, n, ses) {
+      if (B.length < n) return null;
+      const recent = B.slice(-n), prev = this.prevVol[sym];
+      if (prev) {
+        let a = 0, b = 0, all = true;
+        for (const x of recent) { const v = prev[Math.round((x.ts - ses.openAt) / 300)]; if (!(v > 0)) { all = false; break; } a += x.v; b += v; }
+        if (all && b > 0) return { ratio: a / b, basis: "yesterday" };
+      }
+      const base = B.slice(1, -n).map((x) => x.v);
+      if (base.length < 2) return null;
+      const m = median(base);
+      return m > 0 ? { ratio: mean(recent.map((x) => x.v)) / m, basis: "today" } : null;
+    }
+    spreadPct(sym) {
+      const s = this.snaps[sym], qt = s && s.latestQuote;
+      if (!qt || !(qt.bp > 0) || !(qt.ap >= qt.bp) || this.clock() - num(toTime(qt.t), 0) > 120) return null;
+      return ((qt.ap - qt.bp) / ((qt.ap + qt.bp) / 2)) * 100;
+    }
+    // conviction: stronger volume, strength against the market, a tight spread and not stretched far from VWAP rank first
+    score(c, sig, spyChg) {
+      const f = sig.f || {};
+      let rv = isNum(f.relVol) ? f.relVol : null;
+      if (rv === null) { const r = c.relVol(3); rv = r ? r.ratio : null; }
+      const chg = c.prevClose > 0 ? (c.price / c.prevClose - 1) * 100 : null, rs = chg !== null && isNum(spyChg) ? chg - spyChg : null;
+      const sp = this.spreadPct(c.sym), vw = vwap(c.bars), d = vw ? (c.price / vw - 1) * 100 : null;
+      const tight = 0.5 * (sp === null ? 0.5 : 1 - Math.min(sp / 0.2, 1));
+      if (sig.swing) { // mean reversion: deepest dip first, a healthier long-term trend breaks ties
+        sig.f = { ...f, relStrength: rs, spreadPct: sp };
+        return 2 * Math.max(0, Math.min(1, num(f.oversold, 0))) + 0.25 * Math.max(0, Math.min(1, num(f.longDistPct, 0) / 10)) + tight;
+      }
+      const s = (rv === null ? 0.25 : Math.min(rv, 4) / 4) + (rs === null ? 0 : Math.max(-1, Math.min(1, rs / 4))) +
+        0.5 * (sp === null ? 0.5 : 1 - Math.min(sp / 0.2, 1)) + 0.5 * (d === null ? 0.5 : 1 - Math.min(Math.abs(d) / 2, 1));
+      sig.f = { ...f, relVol: rv, relStrength: rs, spreadPct: sp, vwapDistPct: d };
+      return s;
+    }
+    netRR(sig, ref, sp) {
+      const P = this.state.settings.paper;
+      const risk = isNum(sig.stopPrice) ? ((ref - sig.stopPrice) / ref) * 100 : sig.stopPct;
+      const reward = isNum(sig.targetPrice) ? ((sig.targetPrice - ref) / ref) * 100 : sig.targetPct;
+      if (!(risk > 0) || !(reward > 0)) return null;
+      const friction = 2 * P.fxFeePct + 2 * P.slippagePct + (sp === null ? P.estSpreadPct : sp);
+      return (reward - friction) / (risk + friction);
+    }
+    // entries: every signal of a strategy across all stocks is collected first, then bought best-first
+    entries(universe, ses, now, st) {
+      const S = this.state.settings, L = S.limits, names = this.enabled(), reg = this.regime(now);
+      const ctxs = [];
+      for (const sym of universe) {
+        if (sym === "SPY" && !S.watchlist.includes("SPY")) continue;
+        const snap = this.snaps[sym], q = this.priceOf(sym); if (!snap || !q) continue;
+        const prev = snap.prevDailyBar, day = snap.dailyBar, bars = this.completed(sym, now);
+        ctxs.push({ sym, q, price: q.price, prevClose: prev && isNum(prev.c) ? prev.c : null, dayOpen: day && isNum(day.o) ? day.o : null,
+          bars, daily: this.daily[sym] || [], ses, flattenMin: L.flattenMin, relVol: (n) => this.relVol(sym, bars, n, ses) });
+      }
+      for (const name of names) {
+        const P = this.params(name), fn = SIGNALS[this.kind(name)]; if (!fn) continue;
+        const cands = [];
+        for (const c of ctxs) {
+          let sig = null;
+          try { sig = fn(c, P); } catch { sig = null; }
+          if (!sig) continue;
+          st.signals++;
+          cands.push({ c, sig, score: this.score(c, sig, reg.chg) });
+        }
+        cands.sort((a, b) => b.score - a.score);
+        cands.forEach((x, i) => {
+          const why = this.canBuy(name, x.c.sym, x.sig, x.c.q, ses, now, reg, P);
+          if (why) { st.rejected++; this.recordRejection(name, x.c.sym, why.stage, why.rule); return; }
+          x.sig.f = { ...x.sig.f, score: x.score, rank: i + 1, ofSignals: cands.length };
+          if (this.buy(name, x.c.sym, x.sig, x.c.price, ses, now)) st.buys++;
+        });
+      }
+    }
+    completed(sym, now) { return (this.bars[sym] || []).filter((b) => b.ts + 300 <= now); }
+    canBuy(name, sym, sig, q, ses, now, reg, P) {
+      const S = this.state.settings, L = S.limits, intraday = !sig.swing;
+      if (q.price < S.minPrice) return { stage: "filter", rule: `price under $${S.minPrice}` };
+      if (now - num(q.at, 0) > L.staleSec) return { stage: "data", rule: "no recent trade on IEX (stale price)" };
+      if (intraday && (ses.sinceOpen < L.noEntryFirstMin || ses.toClose <= L.noEntryLastMin)) return { stage: "time", rule: "outside buying hours (first minutes / last half hour)" };
+      if (this.open(name).some((p) => p.symbol === sym)) return { stage: "risk-limit", rule: "already holding" };
+      if (sig.oncePerDay && this.todayTrades(name, ses.date).some((p) => p.symbol === sym)) return { stage: "risk-limit", rule: "already traded this stock today" };
+      const last = this.state.lastExit[`${name}|${sym}`];
+      if (last && now - last < L.cooldownMin * 60) return { stage: "cooldown", rule: "same-stock cooldown after a sale" };
+      if (this.open(name).length >= L.maxOpen) return { stage: "risk-limit", rule: "max open positions" };
+      if (this.todayTrades(name, ses.date).length >= L.maxTradesPerDay) return { stage: "risk-limit", rule: "max trades per day" };
+      if (this.dayPnl(name, ses.date).total <= -L.dailyLossUsd) return { stage: "risk-limit", rule: "daily loss limit" };
+      const g = SECTOR_OF[sym];
+      if (g && this.open(name).filter((p) => SECTOR_OF[p.symbol] === g).length >= L.maxPerSector) return { stage: "risk-limit", rule: `already holding a stock that moves with it (${g})` };
+      if (P.marketFilter && reg.ok !== true) return { stage: "market", rule: reg.why };
+      if (intraday) {
+        const sp = this.spreadPct(sym);
+        if (sp === null && !S.watchlist.includes(sym)) return { stage: "cost", rule: "no live quote (and not on your watchlist)" };
+        if (sp !== null && sp > L.maxEntrySpreadPct) return { stage: "cost", rule: `spread wider than ${L.maxEntrySpreadPct}%` };
+        if (L.minNetRR > 0) { const rr = this.netRR(sig, q.price, sp); if (rr !== null && rr < L.minNetRR) return { stage: "cost", rule: `reward under ${L.minNetRR}× the risk after costs` }; }
+      }
+      const acct = this.state.accounts[name];
+      if (!acct || acct.cash < 50) return { stage: "risk-limit", rule: "not enough paper cash" };
+      return null;
+    }
+    buy(name, sym, sig, ref, ses, now) {
+      const S = this.state.settings, P = S.paper, acct = this.state.accounts[name];
+      const f = this.fill(sym, "buy", ref);
+      let stop = isNum(sig.stopPrice) ? sig.stopPrice : sig.stopPct > 0 ? f.price * (1 - sig.stopPct / 100) : null;
+      if (isNum(stop) && stop >= f.price) stop = f.price * (1 - 0.005);
+      const equity = acct.cash + this.open(name).reduce((a, p) => a + this.netValue(p), 0);
+      // size: risk a fixed share of this strategy's money between entry and stop, never more than maxPositionPct in one stock
+      let spend = P.tradeUsd, riskBudget = null;
+      if (P.sizing === "risk" && isNum(stop)) { riskBudget = equity * (P.riskPct / 100); spend = Math.min((riskBudget / (f.price - stop)) * f.price, equity * (P.maxPositionPct / 100)); }
+      spend = Math.min(spend, acct.cash / (1 + P.fxFeePct / 100));
+      let qty = spend / f.price; qty = P.fractional ? Math.floor(qty * 1e4) / 1e4 : Math.floor(qty);
+      if (!(qty > 0) || qty * f.price < 50) { this.recordRejection(name, sym, "risk-limit", P.fractional ? "trade too small (under $50)" : "trade size below one share"); return false; }
+      const gross = qty * f.price, fxIn = gross * (P.fxFeePct / 100), cost = gross + fxIn;
+      if (cost > acct.cash + 1e-9) { this.recordRejection(name, sym, "risk-limit", "not enough paper cash"); return false; }
+      const target = isNum(sig.targetPrice) ? Math.max(sig.targetPrice, f.price * 1.001) : sig.targetPct > 0 ? f.price * (1 + sig.targetPct / 100) : null;
+      const pos = { id: this.state.nextId++, strategy: name, symbol: sym, status: "open", qty, entryPrice: f.price, signalPrice: ref, entryQuoted: f.quoted,
+        fxIn, cost, openedAt: now, stop, initialStop: stop, stopKind: "initial", beDone: false, partialDone: false, target, trailHigh: f.price, lastPrice: ref, lastPriceAt: now, why: sig.why,
+        equityAtBuy: equity, riskUsd: isNum(stop) ? qty * (f.price - stop) : null, f: { ...sig.f, minutesSinceOpen: ses.sinceOpen, price: ref } };
+      acct.cash -= cost;
+      this.state.positions.push(pos);
+      this.log("buy", `BUY ${sym} [${this.label(name)}] $${gross.toFixed(2)} at $${f.price.toFixed(2)}${f.quoted ? "" : " (estimated spread)"}` +
+        `${pos.riskUsd ? `, risking $${pos.riskUsd.toFixed(2)}` : ""}${sig.f && sig.f.rank ? `, best ${sig.f.rank} of ${sig.f.ofSignals}` : ""}: ${sig.why}`);
+      return true;
+    }
+    // ---------------------------------------------------------------- results
+    stats(name) {
+      const cl = this.closedFor(name).slice().sort((a, b) => a.closedAt - b.closedAt), arc = this.state.archive[name] || { n: 0, wins: 0, total: 0, gw: 0, gl: 0, retSum: 0 };
+      let wins = arc.wins, total = arc.total, gw = arc.gw, gl = arc.gl, retSum = arc.retSum, cum = arc.total, peak = Math.max(0, arc.total), maxDD = 0, streak = 0, longest = 0, worst = null;
+      const holds = [], rs = [];
+      for (const p of cl) {
+        if (isNum(p.riskUsd) && p.riskUsd > 0) rs.push(p.pnl / p.riskUsd);
+        const r = p.cost ? (p.pnl / p.cost) * 100 : 0;
+        if (p.pnl > 0) { wins++; gw += p.pnl; streak = 0; } else { gl += -p.pnl; streak++; longest = Math.max(longest, streak); }
+        total += p.pnl; retSum += r; cum += p.pnl; peak = Math.max(peak, cum); maxDD = Math.max(maxDD, peak - cum);
+        worst = worst === null ? p.pnl : Math.min(worst, p.pnl);
+        holds.push((p.closedAt - p.openedAt) / 60);
+      }
+      const n = arc.n + cl.length, op = this.open(name), acct = this.state.accounts[name] || { cash: 0, start: 0 };
+      // open trades valued the same way everywhere: after the sell-side currency fee, counting any part already sold
+      const openValue = op.reduce((a, p) => a + this.netValue(p), 0);
+      return { name, closed: n, open: op.length, winRate: n ? (100 * wins) / n : 0, total, expectancyUsd: n ? total / n : 0, expectancyPct: n ? retSum / n : 0,
+        pf: gl ? gw / gl : gw ? Infinity : 0, maxDD, worst, longestLossStreak: longest, medianHoldMin: median(holds), archived: arc.n, avgR: mean(rs), nR: rs.length,
+        cash: acct.cash, start: acct.start, openValue, unrealised: op.reduce((a, p) => a + this.unrealisedOf(p), 0), value: acct.cash + openValue };
+    }
+    sampleLevel(n) { return n < 30 ? { key: "noise", text: `noise (${n} of 30)` } : n < 100 ? { key: "indicative", text: `indicative (${n})` } : { key: "enough", text: `enough to judge (${n})` }; }
+    compare(copy) {
+      const p = this.state.settings.strategies[copy]; if (!p || !p.base) return null;
+      const A = this.closedFor(copy), allB = this.closedFor(p.base);
+      const since = A.length ? Math.min(...A.map((x) => x.openedAt)) : this.clock();
+      const B = allB.filter((x) => x.openedAt >= since - 1800);
+      const ret = (x) => (x.cost ? (x.pnl / x.cost) * 100 : 0);
+      const pairs = [], used = new Set(); // each base trade pairs with at most one copy trade
+      for (const a of A) {
+        let best = null;
+        for (const b of B) if (!used.has(b.id) && b.symbol === a.symbol && Math.abs(b.openedAt - a.openedAt) <= 1800 && (!best || Math.abs(b.openedAt - a.openedAt) < Math.abs(best.openedAt - a.openedAt))) best = b;
+        if (best) { used.add(best.id); pairs.push(ret(a) - ret(best)); }
+      }
+      const eA = mean(A.map(ret)), eB = mean(B.map(ret)), pm = mean(pairs);
+      const verdict = A.length < 30 || B.length < 30 ? "early" : pairs.length < 30 ? "fewPairs" : "judge";
+      const meta = this.state.noteMeta[copy] || null;
+      return { name: copy, base: p.base, nA: A.length, nB: B.length, expA: eA, expB: eB, diff: eA !== null && eB !== null ? eA - eB : null, pairs: pairs.length, pairedDiff: pm, verdict, notes: p.notes || "", notesMeta: meta };
+    }
+    portfolio() {
+      const names = uniq([...Object.keys(this.state.settings.strategies), ...Object.keys(this.state.accounts)]);
+      let invested = 0, current = 0, openNet = 0, realised = 0, closed = 0, open = 0, cash = 0, start = 0, oldest = null, traded = 0;
+      for (const n of names) {
+        const st = this.stats(n), acct = this.state.accounts[n];
+        if (!acct || (!st.closed && !st.open)) continue;
+        traded++; realised += st.total; closed += st.closed; cash += acct.cash; start += acct.start;
+      }
+      for (const p of this.open()) {
+        invested += p.cost; openNet += this.netValue(p); current += this.netValue(p) + num(p.partialProceeds); open++;
+        const at = num(p.lastPriceAt, p.openedAt); oldest = oldest === null ? at : Math.min(oldest, at);
+      }
+      const unrealised = current - invested;
+      return { invested, current, unrealised, realised, total: realised + unrealised, closed, open, traded, start, value: cash + openNet, oldestPriceAt: oldest,
+        gbp: this.fx ? this.fx.rate : null, gbpDate: this.fx ? this.fx.date : null };
+    }
+    status() {
+      const ses = this.session(), now = this.clock();
+      return { ses, running: this.running, kill: this.state.kill, keys: !!this.keys, authError: this.authError, backoff: now < this.backoffUntil,
+        outages: Object.entries(this.outage).map(([k, o]) => ({ name: k, n: o.n, msg: o.msg })), lastTick: this.lastTick, calls: this.callsLastMinute() };
+    }
+    // ---------------------------------------------------------------- exports
+    report() {
+      const S = this.state.settings, now = this.clock(), gbp = this.fx ? this.fx.rate : null, k = this.keys;
+      const pad = (n) => String(n).padStart(2, "0");
+      const ts = (t) => { if (!t) return ""; const d = new Date(t * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+      const scrub = (x) => { let s = String(x); if (k) { s = s.split(k.secret).join("(hidden)").split(k.id).join(`${k.id.slice(0, 4)}…`); } return s.replace(/(key|secret|token)=[^\s&"']+/gi, "$1=(hidden)"); };
+      const md = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/[\\`*_{}[\]()!~#]/g, (c) => "\\" + c);
+      const cell = (v) => md(scrub(String(v === null || v === undefined ? "" : v).replace(/[|\r\n]/g, " ")).slice(0, 160));
+      const f2 = (x) => (isNum(x) ? (x > 0 ? "+" : "") + x.toFixed(2) : "–");
+      const fp = (x) => (isNum(x) ? (x > 0 ? "+" : "") + x.toFixed(2) + "%" : "–");
+      const usd = (x) => (isNum(x) ? `${x < 0 ? "−" : ""}$${Math.abs(x).toFixed(2)}${gbp ? ` (${x < 0 ? "−" : ""}£${Math.abs(x * gbp).toFixed(2)})` : ""}` : "–");
+      const table = (head, rows) => rows.length ? [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n") : "_none_";
+      const ses = this.session(), P = this.portfolio(), L = [];
+      L.push("# Stockbot report", "", `Generated ${ts(now)} (phone's local time) · build ${BUILD_ID} · saved-data version ${this.state.stateVersion} · PAPER ONLY (no real orders)`);
+      L.push(`USD→GBP: ${gbp ? `${gbp.toFixed(4)} (${this.fx.source || "daily rate"}${this.fx.date ? `, ${this.fx.date}` : ""})` : "not loaded; £ figures omitted"}. Prices: Alpaca free feed (IEX exchange only).`);
+      L.push("", "## Status", "", `- Market: ${ses.open ? `open, closes in ${ses.toClose} min${ses.early ? " (early close today)" : ""}` : `closed (${ses.why})`}${ses.known ? "" : " · CALENDAR OUT OF DATE (after 2027)"}`,
+        `- Bot: ${this.running ? "running" : "paused"} · kill switch: ${this.state.kill ? "ON" : "off"} · Alpaca keys: ${k ? `set (${k.id.slice(0, 4)}…)` : "not set"}${this.authError ? " · KEYS REJECTED" : ""}`,
+        `- Live spreads in the last scan: ${this.lastTick && this.lastTick.spread ? `median ${this.lastTick.spread.median.toFixed(3)}%, 90% of stocks under ${this.lastTick.spread.p90.toFixed(3)}%, ${this.lastTick.spread.under} of ${this.lastTick.spread.n} at 0.10% or less` : "–"}`,
+        `- Last scan: ${this.lastTick ? `${ts(this.lastTick.at)}, ${this.lastTick.candidates} stocks, ${this.lastTick.signals} signals, ${this.lastTick.buys} buys, ${this.lastTick.sells} sells, ${this.lastTick.rejected} refused${this.lastTick.error ? `, error: ${cell(this.lastTick.error)}` : ""}` : "none yet"}`,
+        `- Services with problems: ${Object.keys(this.outage).length ? Object.entries(this.outage).map(([n, o]) => `${cell(n)} (${cell(o.msg)})`).join(", ") : "none"} · saved data: ${this.lastSaveBytes ? Math.round(this.lastSaveBytes / 1024) + " KB" : "?"}${this.saveError ? ` · CAN'T SAVE: ${cell(this.saveError)}` : ""}`);
+      if (this.loadWarning) L.push(`- Load warning: ${cell(this.loadWarning)}`);
+      L.push("", `## Summary (pretend money, ${P.traded} strategies that have traded)`, "",
+        `- Invested in open trades: ${usd(P.invested)} across ${P.open} position${P.open === 1 ? "" : "s"}`, `- Current value of open trades (after the sell-side currency fee): ${usd(P.current)}`,
+        `- Unrealised P/L: ${usd(P.unrealised)}`, `- Realised P/L (${P.closed} closed, all time): ${usd(P.realised)}`, `- Total P/L: ${usd(P.total)}`,
+        `- Paper money: started ${usd(P.start)}, now ${usd(P.value)}`);
+      if (P.open && P.oldestPriceAt) L.push(`- Open trades valued at prices from ${ts(P.oldestPriceAt)} or later`);
+      const names = Object.keys(S.strategies);
+      L.push("", "## Strategies", "", table(["Strategy", "n", "sample", "win", "exp/trade", "exp $", "avg R", "PF", "max DD $", "worst $", "loss streak", "total $", "open", "median hold min"],
+        names.map((n) => { const s = this.stats(n); return [`${this.label(n)}${S.strategies[n].enabled ? "" : " (off)"}`, s.closed, this.sampleLevel(s.closed).text, s.closed ? s.winRate.toFixed(0) + "%" : "–",
+          fp(s.expectancyPct), f2(s.expectancyUsd), s.avgR === null ? "–" : f2(s.avgR), s.closed ? (s.pf === Infinity ? "∞" : s.pf.toFixed(2)) : "–", s.closed ? "-" + s.maxDD.toFixed(2) : "–", f2(s.worst), s.longestLossStreak, f2(s.total), s.open,
+          s.medianHoldMin === null ? "–" : s.medianHoldMin.toFixed(0)]; })));
+      const cmp = names.map((n) => this.compare(n)).filter(Boolean);
+      if (cmp.length) L.push("", "## Test copies vs their base", "", table(["Copy", "vs", "trades", "exp/trade", "diff", "same-stock pairs", "paired diff", "verdict", "expectation"],
+        cmp.map((c) => [this.label(c.name), this.label(c.base), `${c.nA}/${c.nB}`, `${fp(c.expA)} vs ${fp(c.expB)}`, c.diff === null ? "–" : f2(c.diff) + " pts", c.pairs,
+          c.pairedDiff === null ? "–" : f2(c.pairedDiff) + " pts", c.verdict, c.notes ? `"${c.notes}"${c.notesMeta && c.notesMeta.late ? " (WRITTEN after results)" : c.notesMeta && c.notesMeta.changed ? " (CHANGED after results)" : ""}` : "none"])));
+      const HEAD = ["id", "strategy", "stock", "opened", "$ in", "risk $", "entry", "exit", "P/L $", "P/L %", "closed / status", "held min", "fills", "stop", "rank", "reason"];
+      const row = (p) => [p.id, this.label(p.strategy), p.symbol, ts(p.openedAt), p.cost.toFixed(2), isNum(p.riskUsd) ? p.riskUsd.toFixed(2) : "–", p.entryPrice.toFixed(2),
+        p.status === "closed" ? (p.partialQty ? `${this.avgExit(p).toFixed(2)} avg` : p.exitPrice.toFixed(2)) : num(p.lastPrice, p.entryPrice).toFixed(2),
+        p.status === "closed" ? f2(p.pnl) : f2(this.unrealisedOf(p)),
+        p.status === "closed" ? fp((p.pnl / p.cost) * 100) : fp((this.unrealisedOf(p) / p.cost) * 100),
+        p.status === "closed" ? ts(p.closedAt) : "open", p.status === "closed" ? Math.round((p.closedAt - p.openedAt) / 60) : "",
+        `${p.entryQuoted ? "quote" : "est"}/${p.status === "closed" ? (p.exitQuoted ? "quote" : "est") : "–"}`,
+        `${isNum(p.stop) ? p.stop.toFixed(2) : "–"} (${p.stopKind || "initial"})${p.partialQty ? `; part sold at ${num(p.partialPrice).toFixed(2)}` : ""}`,
+        p.f && p.f.rank ? `${p.f.rank}/${p.f.ofSignals}` : "–", p.status === "closed" ? p.exitReason : p.why];
+      const openP = this.open();
+      L.push("", `## Open positions (${openP.length})`, "", table(HEAD, openP.map(row)));
+      const closed = this.state.positions.filter((p) => p.status === "closed").sort((a, b) => b.closedAt - a.closedAt);
+      L.push("", `## Closed trades (newest ${Math.min(300, closed.length)} of ${closed.length} kept${Object.keys(this.state.archive).length ? "; older ones summarised" : ""})`, "", table(HEAD, closed.slice(0, 300).map(row)));
+      L.push("", "## Why not bought (last 7 days)", "", table(["stage", "rule", "times", "distinct"], this.rejectionSummary(7).slice(0, 30).map((r) => [r.stage, r.rule, r.count, r.distinct])));
+      L.push("", "## Diagnostics (last 100 of each, ms)", "", table(["step", "median", "p90", "n", "failed"], this.diagnostics().map((r) => [r.stage, Math.round(r.median), Math.round(r.p90), r.n, r.failed])),
+        "", `Data requests in the last minute: ${this.callsLastMinute()} (free limit 200)`);
+      L.push("", `## Activity log (newest ${Math.min(300, this.state.events.length)})`, "", ...this.state.events.slice(0, 300).map((e) => `- ${ts(e.t)} [${cell(e.level)}] ${cell(e.msg)}`));
+      L.push("", "## Settings (your Alpaca keys are never included)", "", "```json", JSON.stringify(S, null, 1).replace(/`/g, "\\u0060").replace(/</g, "\\u003c").replace(/>/g, "\\u003e"), "```", "");
+      return scrub(L.join("\n"));
+    }
+    csv() {
+      const cols = ["id", "strategy", "symbol", "status", "openedAt", "closedAt", "qty", "signalPrice", "entryPrice", "exitPrice", "cost", "proceeds", "pnl", "pnlPct", "fxIn", "fxOut",
+        "entryFill", "exitFill", "exitReason", "why", "avgExitPrice", "rMultiple", "riskUsd", "equityAtBuy", "stopKind", "partialQty", "partialProceeds",
+        "dayChgPct", "vwapDistPct", "relVol", "relStrength", "score", "rank", "ofSignals", "minutesSinceOpen", "spreadPct", "rsi"];
+      const esc = (v) => { if (v === undefined || v === null) return ""; let t = String(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
+      const iso = (t) => (t ? new Date(t * 1000).toISOString() : "");
+      const rows = this.state.positions.map((p) => [p.id, p.strategy, p.symbol, p.status, iso(p.openedAt), iso(p.closedAt), p.qty, p.signalPrice, r4(p.entryPrice), isNum(p.exitPrice) ? r4(p.exitPrice) : "",
+        r4(p.cost), isNum(p.proceeds) ? r4(p.proceeds) : "", isNum(p.pnl) ? r4(p.pnl) : "", isNum(p.pnl) ? r4((p.pnl / p.cost) * 100) : "", r4(num(p.fxIn)), isNum(p.fxOut) ? r4(p.fxOut) : "",
+        p.entryQuoted ? "quote" : "estimate", p.status === "closed" ? (p.exitQuoted ? "quote" : "estimate") : "", p.exitReason || "", p.why || "",
+        p.status === "closed" ? r4(this.avgExit(p)) : "", p.status === "closed" && p.riskUsd > 0 ? r4(p.pnl / p.riskUsd) : "",
+        isNum(p.riskUsd) ? r4(p.riskUsd) : "", isNum(p.equityAtBuy) ? r4(p.equityAtBuy) : "", p.stopKind || "", r4(num(p.partialQty)), r4(num(p.partialProceeds)),
+        ...["dayChgPct", "vwapDistPct", "relVol", "relStrength", "score", "rank", "ofSignals", "minutesSinceOpen", "spreadPct", "rsi"].map((k) => (isNum(p.f && p.f[k]) ? r4(p.f[k]) : ""))].map(esc).join(","));
+      return [cols.join(","), ...rows].join("\n");
+    }
+  }
+
+  const Engine = { Bot, BUILD_ID, STATE_VERSION, DEFAULTS, STRAT_INFO, SIGNALS, SECTOR_OF, OLD_WATCHLIST, migrateSettings, session, et, etToEpoch, dayInfo, addDays, validateSettings, repairSettings, deepMerge,
+    ema, sma, rsi, vwap, HOLIDAYS, EARLY_CLOSE };
+  if (typeof module !== "undefined" && module.exports) module.exports = Engine; else root.Engine = Engine;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const E = window.Engine, $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let storage = null;
+  try { storage = window.localStorage; storage.setItem("stockbot_probe", "1"); storage.removeItem("stockbot_probe"); } catch { storage = null; }
+  const bot = new E.Bot({ storage });
+  if (location.protocol === "file:") window.__bot = bot; // test hook (only when opened as a local file)
+  const framed = (() => { try { return window.top !== window.self; } catch { return true; } })();
+
+  // ---------------------------------------------------------------- formatting
+  const fx = () => (bot.fx ? bot.fx.rate : null);
+  const usd = (x, sign = false) => { if (!Number.isFinite(x)) return "–"; const v = Math.abs(x) < 0.005 ? 0 : x; return `${sign ? (v > 0 ? "+" : v < 0 ? "−" : "") : v < 0 ? "−" : ""}$${Math.abs(v).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+  const gbp = (x, sign = false) => { const r = fx(); if (!r || !Number.isFinite(x)) return null; const v = Math.abs(x * r) < 0.005 ? 0 : x * r; return `${sign ? (v > 0 ? "+" : v < 0 ? "−" : "") : v < 0 ? "−" : ""}£${Math.abs(v).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+  const money = (x, sign = false) => { const g = gbp(x, sign); return g ? `${g}<small>${usd(x, sign)}</small>` : usd(x, sign); };
+  const cls = (x) => (x > 0.004 ? "pos" : x < -0.004 ? "neg" : "");
+  const pct = (x, d = 2) => (Number.isFinite(x) ? `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(d)}%` : "–");
+  const hm = (t) => (t ? new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
+  const dayhm = (t) => { if (!t) return ""; const d = new Date(t * 1000), now = new Date(); return d.toDateString() === now.toDateString() ? hm(t) : `${d.toLocaleDateString([], { weekday: "short" })} ${hm(t)}`; };
+  const ago = (t) => { const s = Math.max(0, bot.clock() - t); return s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${(s / 3600).toFixed(1)} h ago`; };
+  const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 3200); };
+
+  // ---------------------------------------------------------------- run loop (and keeping the screen on)
+  let scanTimer = null, fastTimer = null, wake = null;
+  async function wakeOn() {
+    if (!bot.state.settings.keepScreenOn || !bot.running || wake || document.visibilityState !== "visible") return;
+    try { if (navigator.wakeLock) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch { wake = null; }
+  }
+  function wakeOff() { try { if (wake) wake.release(); } catch { /* ignore */ } wake = null; }
+  function schedule() {
+    clearInterval(scanTimer); clearInterval(fastTimer);
+    if (!bot.running) return;
+    scanTimer = setInterval(() => bot.tick(), bot.state.settings.pollSeconds * 1000);
+    fastTimer = setInterval(() => bot.fastCheck(), bot.state.settings.positionCheckSeconds * 1000);
+  }
+  function setRunning(on) {
+    bot.setRunning(on); schedule();
+    if (on) { wakeOn(); bot.tick(); } else wakeOff();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && bot.running) { wakeOn(); bot.tick(); } });
+
+  // ---------------------------------------------------------------- rendering
+  let tab = "home", pending = false;
+  bot.onChange = () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; render(); }); };
+  function sessionText(ses) {
+    if (ses.open) return `Market open · closes ${hm(ses.closeAt)}${ses.early ? " (early close)" : ""}`;
+    const opens = ses.nextOpenAt ? dayhm(ses.nextOpenAt) : "?";
+    return ses.why === "before open" ? `Market opens at ${opens}` : ses.why === "holiday" ? `Market closed (US holiday) · opens ${opens}`
+      : ses.why === "weekend" ? `Market closed for the weekend · opens ${opens}` : `Market closed for the day · opens ${opens}`;
+  }
+  function renderStrip() {
+    const st = bot.status(), ses = st.ses, op = bot.open();
+    const unreal = op.reduce((a, p) => a + bot.unrealisedOf(p), 0);
+    const today = ses.date;
+    const closedToday = bot.state.positions.filter((p) => p.status === "closed" && E.session(p.closedAt).date === today).reduce((a, p) => a + p.pnl, 0);
+    $("strip").innerHTML = `<span class="mode paper">PAPER</span> ${esc(bot.running ? "Running" : "Paused")}<span class="sep">·</span>${esc(sessionText(ses))}` +
+      `${bot.state.kill ? '<span class="sep">·</span><span class="warnword">KILL SWITCH ON</span>' : ""}<br>` +
+      `${op.length} open <b class="${cls(unreal)}">${usd(unreal, true)}</b> since bought<span class="sep">·</span>closed today <b class="${cls(closedToday)}">${usd(closedToday, true)}</b>`;
+    $("dot").className = "dot" + (bot.running ? " on" : "");
+    $("runBtn").textContent = bot.running ? "Pause" : "Start";
+    $("runBtn").setAttribute("aria-label", bot.running ? "Pause the bot" : "Start the bot");
+  }
+  function renderBanners() {
+    const st = bot.status(), b = [];
+    if (framed) b.push(["bad", "Stockbot is shown inside another page. Open it directly (its own address) before entering keys."]);
+    if (!storage) b.push(["bad", "This browser won't let Stockbot save anything (private tab?). Results will be lost when you close it."]);
+    if (bot.saveError) b.push(["bad", `Can't save: ${esc(bot.saveError)}. Export your report now.`]);
+    if (bot.loadWarning) b.push(["warn", esc(bot.loadWarning)]);
+    if (!st.keys) b.push(["warn", 'Add your free Alpaca paper keys in <b>Settings</b> to get prices. <button class="small" id="goKeys">Open Settings</button>']);
+    if (st.authError) b.push(["bad", esc(st.authError) + " Fix them in Settings."]);
+    if (!st.ses.known) b.push(["bad", "The market calendar in this version ends in 2027: holidays may be wrong. Ask for an update."]);
+    if (st.backoff) b.push(["warn", "Alpaca asked Stockbot to slow down: pausing a minute."]);
+    for (const o of st.outages) if (!st.authError) b.push(["warn", `${esc(o.name)}: ${esc(o.msg)}`]);
+    if (bot.running && document.visibilityState === "visible" && bot.state.settings.keepScreenOn && !wake && !("wakeLock" in navigator)) b.push(["warn", "This browser can't keep the screen on: keep Stockbot open and the phone awake while it runs."]);
+    $("banners").innerHTML = b.map(([k, m]) => `<div class="banner ${k}">${m}</div>`).join("");
+    const g = $("goKeys"); if (g) g.onclick = () => showTab("settings");
+  }
+  function renderSummary() {
+    const P = bot.portfolio(), r = (label, val, sign, tot) => `<span class="lbl${tot ? " tot" : ""}">${label}</span><span class="val ${sign ? cls(val) : ""}${tot ? " tot" : ""}">${money(val, sign)}</span>`;
+    let h = `<div class="sum">${r(`Invested in open trades (${P.open})`, P.invested, false)}${r("Current value of open trades", P.current, false)}${r("Unrealised P/L (open)", P.unrealised, true)}` +
+      `${r(`Realised P/L (${P.closed} closed, all time)`, P.realised, true)}${r("Total P/L", P.total, true, true)}` +
+      `<span class="lbl">Paper money now${P.traded ? ` (${P.traded} that have traded, started ${gbp(P.start) || usd(P.start)})` : ""}</span><span class="val">${P.traded ? money(P.value) : "no trades yet"}</span></div>`;
+    h += `<div class="muted" style="margin-top:8px">${fx() ? `£ at ${fx().toFixed(4)} per $ (${esc(bot.fx.source || "daily rate")}${bot.fx.date ? `, ${esc(bot.fx.date)}` : ""}) for every figure. ` : "£ figures appear once the exchange rate loads. "}` +
+      `${P.open && P.oldestPriceAt ? `Open trades valued at prices from ${hm(P.oldestPriceAt)} or later. ` : ""}Pretend money only: costs (spread, slippage, 0.15% currency fee each way) are included.</div>`;
+    $("summaryBody").innerHTML = h;
+  }
+  function renderStatus() {
+    const st = bot.status(), t = st.lastTick;
+    $("scanLine").textContent = t ? `last scan ${ago(t.at)}` : "no scan yet";
+    let line = t ? (t.noKeys ? "Waiting for Alpaca keys." : t.authError ? "Keys rejected." : t.backoff ? "Slowing down (asked by Alpaca)." : !t.open ? "Market closed: watching only." :
+      `${t.candidates} stocks checked${t.mix ? ` (watchlist ${t.mix.watchlist}, most active ${t.mix.active}, top gainers ${t.mix.movers}; up to ${t.mix.cap})` : ""} · ${t.signals} signals · ${t.buys} buys · ${t.sells || 0} sells · ${t.rejected} refused${t.error ? ` · error: ${esc(t.error)}` : ""}`) : bot.running ? "Starting…" : "Press Start to begin paper trading.";
+    const spd = t && t.spread ? `<br>Live price spreads: typical ${t.spread.median.toFixed(2)}%, ${t.spread.under} of ${t.spread.n} stocks at 0.10% or less` : "";
+    $("statusBody").innerHTML = `${line}${spd}<br>Data requests in the last minute: ${st.calls} (free limit 200)`;
+    $("killBtn").textContent = bot.state.kill ? "Kill switch: ON" : "Kill switch";
+    $("killBtn").setAttribute("aria-pressed", String(bot.state.kill));
+    $("killState").textContent = bot.state.kill ? "No new buys. Open trades still sell normally." : "Off: buying allowed";
+    $("sellAllBtn").disabled = !bot.open().length;
+  }
+  function posRow(p, full) {
+    const now = bot.unrealisedOf(p), kind = { breakeven: " (break-even)", trailing: " (trailing)" }[p.stopKind] || "";
+    const held = Math.round((bot.clock() - p.openedAt) / 60);
+    return `<div class="item"><div class="grow"><span class="sym">${esc(p.symbol)}</span><span class="tag">${esc(bot.label(p.strategy))}</span>
+      <div class="muted">bought ${usd(p.cost)} at $${p.entryPrice.toFixed(2)} · ${held < 120 ? held + " min" : (held / 60).toFixed(1) + " h"} · now $${Number(p.lastPrice || p.entryPrice).toFixed(2)}${p.lastPriceAt ? ` (${ago(p.lastPriceAt)})` : ""}</div>
+      ${full ? `<div class="muted">stop ${p.stop ? "$" + p.stop.toFixed(2) + kind : "–"} · target ${p.target ? "$" + p.target.toFixed(2) : "–"}${p.riskUsd ? ` · risking ${usd(p.riskUsd)}` : ""}${p.partialQty ? ` · part sold at $${Number(p.partialPrice).toFixed(2)} (${usd(p.partialProceeds)} back)` : ""} · ${esc(p.why)}</div>` : ""}</div>
+      <div class="pl ${cls(now)}">${usd(now, true)}<small>${pct((now / p.cost) * 100)}</small></div>
+      <button class="small" data-sell="${p.id}" aria-label="Sell ${esc(p.symbol)} now (paper)">Sell</button></div>`;
+  }
+  function renderOpen() {
+    const op = bot.open().sort((a, b) => b.openedAt - a.openedAt);
+    $("openBody").innerHTML = op.length ? op.map((p) => posRow(p, true)).join("") : '<div class="muted">None right now.</div>';
+  }
+  function renderStrategies() {
+    const names = Object.keys(bot.state.settings.strategies);
+    $("stratBody").innerHTML = `<table class="lb"><thead><tr><th>Strategy</th><th>n</th><th>win</th><th>per trade</th><th>total</th></tr></thead><tbody>` +
+      names.map((n) => { const s = bot.stats(n), lv = bot.sampleLevel(s.closed), on = bot.state.settings.strategies[n].enabled;
+        return `<tr tabindex="0" data-strat="${esc(n)}"><td class="nm">${esc(bot.label(n))}${on ? "" : ' <span class="tag">off</span>'}<br><span class="badge ${lv.key}">${esc(lv.text)}</span></td>
+          <td>${s.closed}${s.open ? `<br><span class="muted">${s.open} open</span>` : ""}</td><td>${s.closed ? s.winRate.toFixed(0) + "%" : "–"}</td>
+          <td class="${cls(s.expectancyPct)}">${s.closed ? pct(s.expectancyPct) : "–"}</td><td class="${cls(s.total)}">${s.closed ? usd(s.total, true) : "–"}</td></tr>
+          <tr class="hidden" data-detail="${esc(n)}"><td colspan="5" style="white-space:normal"><div class="muted">${esc((E.STRAT_INFO[bot.kind(n)] || {}).about || "")}</div><div class="kv">
+            <span>Profit factor</span><span>${s.closed ? (s.pf === Infinity ? "∞" : s.pf.toFixed(2)) : "–"}</span>
+            <span>Average per trade</span><span>${s.closed ? usd(s.expectancyUsd, true) : "–"}</span>
+            <span>Average per trade, in units of risk (R)</span><span>${s.avgR === null ? "–" : (s.avgR > 0 ? "+" : "") + s.avgR.toFixed(2) + "R"}</span>
+            <span>Largest drop from a peak</span><span>${s.closed ? usd(-s.maxDD) : "–"}</span>
+            <span>Worst trade</span><span>${s.worst === null ? "–" : usd(s.worst, true)}</span>
+            <span>Longest losing run</span><span>${s.longestLossStreak}</span>
+            <span>Typical hold</span><span>${s.medianHoldMin === null ? "–" : s.medianHoldMin < 120 ? s.medianHoldMin.toFixed(0) + " min" : (s.medianHoldMin / 60).toFixed(1) + " h"}</span>
+            <span>Paper money</span><span>${usd(s.value)}</span><span>Started with</span><span>${usd(s.start)}</span></div></td></tr>`; }).join("") + "</tbody></table>";
+  }
+  function renderCompare() {
+    const cs = Object.keys(bot.state.settings.strategies).map((n) => bot.compare(n)).filter(Boolean);
+    $("compareBody").innerHTML = cs.length ? cs.map((c) => {
+      const v = c.verdict === "early" ? ["noise", `too early (${Math.min(c.nA, c.nB)} of 30)`] : c.verdict === "fewPairs" ? ["indicative", `enough trades, few on the same stocks (${c.pairs} of 30)`] : ["enough", "enough to judge"];
+      const m = c.notesMeta;
+      return `<div class="item" style="display:block"><b>${esc(bot.label(c.name))}</b> <span class="muted">vs ${esc(bot.label(c.base))}</span> <span class="badge ${v[0]}">${esc(v[1])}</span>
+        <div class="muted">${c.nA} vs ${c.nB} closed trades (same period) · per trade ${pct(c.expA)} vs ${pct(c.expB)}${c.diff !== null ? ` · difference <b class="${cls(c.diff)}">${pct(c.diff)}</b>` : ""}${c.pairs ? ` · same stock, same time: ${c.pairs} pairs, ${pct(c.pairedDiff)}` : ""}</div>
+        <div class="muted">${c.notes ? `Expectation: "${esc(c.notes)}"${m && m.changed ? ' <span class="badge noise">changed after results</span>' : m && m.late ? ' <span class="badge noise">written after results</span>' : ""}` : "No expectation written yet (Settings › Strategies). Write it before results come in."}</div></div>`;
+    }).join("") : '<div class="muted">No test copies.</div>';
+  }
+  function renderClosed() {
+    const cl = bot.state.positions.filter((p) => p.status === "closed").sort((a, b) => b.closedAt - a.closedAt).slice(0, 40);
+    $("closedBody").innerHTML = cl.length ? cl.map((p) => `<div class="item"><div class="grow"><span class="sym">${esc(p.symbol)}</span><span class="tag">${esc(bot.label(p.strategy))}</span>
+      <div class="muted">${dayhm(p.openedAt)}–${hm(p.closedAt)} · ${esc(p.exitReason)}${p.partialQty ? ` · half sold earlier at $${Number(p.partialPrice).toFixed(2)}` : ""}</div></div><div class="pl ${cls(p.pnl)}">${usd(p.pnl, true)}<small>${pct((p.pnl / p.cost) * 100)}</small></div></div>`).join("") : '<div class="muted">No closed trades yet.</div>';
+  }
+  function renderRej() {
+    const days = Number($("rejRange").value) || 1, rows = bot.rejectionSummary(days);
+    $("rejBody").innerHTML = rows.length ? rows.slice(0, 20).map((r) => `<div class="cnt"><span><span class="st">${esc(r.stage)}</span> ${esc(r.rule)}</span><span>${r.count} <span class="muted">(${r.distinct} distinct)</span></span></div>`).join("")
+      : '<div class="muted">Nothing refused in this period.</div>';
+  }
+  function renderLog() {
+    $("logBody").innerHTML = bot.state.events.slice(0, 150).map((e) => `<div class="ev ${esc(e.level)}"><time>${esc(dayhm(e.t))}</time>${esc(e.msg)}</div>`).join("") || '<div class="muted">Nothing yet.</div>';
+  }
+  function renderDiag() {
+    const rows = bot.diagnostics();
+    $("diagBody").innerHTML = (rows.length ? `<table class="dg"><thead><tr><th>Step</th><th>median ms</th><th>p90</th><th>n</th><th>failed</th></tr></thead><tbody>${rows.map((r) =>
+      `<tr><td>${esc(r.stage)}</td><td>${Math.round(r.median)}</td><td>${Math.round(r.p90)}</td><td>${r.n}</td><td>${r.failed}</td></tr>`).join("")}</tbody></table>` : '<div class="muted">No timings yet.</div>') +
+      `<div class="muted" style="margin-top:8px">Data requests in the last minute: ${bot.callsLastMinute()} (free limit 200) · saved data ${bot.lastSaveBytes ? Math.round(bot.lastSaveBytes / 1024) + " KB" : "–"}</div>`;
+  }
+  function renderKeys() {
+    $("keyState").innerHTML = bot.keys ? `Keys saved in this browser: <b>${esc(bot.keyHint())}</b>${bot.authError ? ' <span class="badge noise">rejected</span>' : ""}` : "No keys yet.";
+    $("keyForm").classList.toggle("hidden", framed);
+  }
+  function fillSettings() {
+    const S = bot.state.settings;
+    $("watchlist").value = S.watchlist.join(" ");
+    $("useMovers").checked = S.useMovers; $("minPrice").value = S.minPrice; $("moversTop").value = S.moversTop;
+    $("useMostActive").checked = S.useMostActive; $("mostActiveTop").value = S.mostActiveTop; $("maxUniverse").value = S.maxUniverse;
+    $("sizing").value = S.paper.sizing;
+    for (const k of ["tradeUsd", "startingUsd", "fxFeePct", "slippagePct", "estSpreadPct", "riskPct", "maxPositionPct"]) $(k).value = S.paper[k];
+    for (const k of ["maxOpen", "maxTradesPerDay", "dailyLossUsd", "cooldownMin", "maxEntrySpreadPct", "minNetRR", "maxPerSector"]) $(k).value = S.limits[k];
+    sizingShow();
+    $("pollSeconds").value = S.pollSeconds; $("keepScreenOn").checked = S.keepScreenOn;
+    $("stratSettings").innerHTML = Object.keys(S.strategies).map((n) => { const p = S.strategies[n];
+      return `<div class="switch"><label for="en_${esc(n)}">${esc(bot.label(n))}<br><span class="muted">${esc(p.base ? `Test copy of ${bot.label(p.base)}` : (E.STRAT_INFO[n] || {}).about || "")}</span></label><input type="checkbox" id="en_${esc(n)}" ${p.enabled ? "checked" : ""}></div>
+        ${p.base ? `<label for="note_${esc(n)}">Your expectation for this copy (write it before results)</label><input id="note_${esc(n)}" maxlength="200" value="${esc(p.notes || "")}">` : ""}`; }).join("");
+    $("jsonSettings").value = JSON.stringify(S, null, 1);
+    $("aboutText").innerHTML = `Stockbot, released 18 December 2026 (build ${esc(E.BUILD_ID)}). Paper trading only: it reads US stock prices from Alpaca's free feed (IEX exchange) and never places a real order. ` +
+      `Results are a test of strategies, not a promise of profit, and not investment advice. Free IEX prices cover one exchange, so fills are estimates.`;
+  }
+  function render() {
+    renderStrip(); renderBanners(); renderKeys();
+    if (tab === "home") { renderSummary(); renderStatus(); renderOpen(); }
+    if (tab === "positions") { renderStrategies(); renderCompare(); renderClosed(); }
+    if (tab === "activity") { renderRej(); renderLog(); }
+    if (tab === "settings") renderDiag();
+  }
+  function showTab(t) {
+    tab = t;
+    for (const s of ["home", "positions", "activity", "settings"]) $(`tab-${s}`).classList.toggle("hidden", s !== t);
+    for (const b of document.querySelectorAll("nav button")) { b.classList.toggle("on", b.dataset.tab === t); b.setAttribute("aria-current", b.dataset.tab === t ? "page" : "false"); }
+    if (t === "settings") fillSettings();
+    render(); window.scrollTo(0, 0);
+  }
+
+  // ---------------------------------------------------------------- actions
+  for (const b of document.querySelectorAll("nav button")) b.onclick = () => showTab(b.dataset.tab);
+  $("runBtn").onclick = () => setRunning(!bot.running);
+  $("killBtn").onclick = () => bot.setKill(!bot.state.kill);
+  $("sellAllBtn").onclick = () => { if (confirm("Sell every open paper position now?")) toast(`Sold ${bot.sellAll()} position(s)`); };
+  document.addEventListener("click", (e) => {
+    const s = e.target.closest("[data-sell]");
+    if (s) { const id = Number(s.dataset.sell), p = bot.state.positions.find((x) => x.id === id); if (p && confirm(`Sell ${p.symbol} now (paper)?`)) bot.sellNow(id); return; }
+    const r = e.target.closest("tr[data-strat]");
+    if (r) { const d = document.querySelector(`tr[data-detail="${CSS.escape(r.dataset.strat)}"]`); if (d) d.classList.toggle("hidden"); }
+  });
+  document.addEventListener("keydown", (e) => { const r = e.target.closest && e.target.closest("tr[data-strat]"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); r.click(); } });
+  $("rejRange").onchange = renderRej;
+  $("saveKeysBtn").onclick = () => {
+    const r = bot.setKeys($("keyId").value, $("keySecret").value);
+    $("keyMsg").textContent = r.ok ? `Saved.${r.warn ? " " + r.warn : ""} Now tap Test connection.` : r.error;
+    if (r.ok) { $("keyId").value = ""; $("keySecret").value = ""; }
+    render();
+  };
+  $("testBtn").onclick = async () => { $("keyMsg").textContent = "Checking…"; const r = await bot.testConnection(); $("keyMsg").textContent = r.msg; render(); };
+  $("forgetBtn").onclick = () => { if (confirm("Remove the Alpaca keys from this browser?")) { bot.clearKeys(); $("keyMsg").textContent = "Keys removed."; } };
+  function formSettings() {
+    const S = JSON.parse(JSON.stringify(bot.state.settings)), n = (id) => Number($(id).value);
+    S.watchlist = [...new Set($("watchlist").value.toUpperCase().split(/[\s,;]+/).filter(Boolean))];
+    S.useMovers = $("useMovers").checked; S.minPrice = n("minPrice"); S.moversTop = n("moversTop");
+    S.useMostActive = $("useMostActive").checked; S.mostActiveTop = n("mostActiveTop"); S.maxUniverse = n("maxUniverse");
+    S.paper.sizing = $("sizing").value;
+    // only the sizing boxes on show are read: a hidden box can't block saving
+    for (const k of ["startingUsd", "fxFeePct", "slippagePct", "estSpreadPct", ...(S.paper.sizing === "risk" ? ["riskPct", "maxPositionPct"] : ["tradeUsd"])]) S.paper[k] = n(k);
+    for (const k of ["maxOpen", "maxTradesPerDay", "dailyLossUsd", "cooldownMin", "maxEntrySpreadPct", "minNetRR", "maxPerSector"]) S.limits[k] = n(k);
+    S.pollSeconds = n("pollSeconds"); S.keepScreenOn = $("keepScreenOn").checked;
+    for (const name of Object.keys(S.strategies)) {
+      const en = $(`en_${name}`); if (en) S.strategies[name].enabled = en.checked;
+      const note = $(`note_${name}`); if (note) { const v = note.value.trim(); if (v) S.strategies[name].notes = v; else delete S.strategies[name].notes; }
+    }
+    return S;
+  }
+  function apply(S, msgEl) {
+    const r = bot.updateSettings(S);
+    if (!r.ok) { $(msgEl).textContent = "Not saved: " + r.errors.slice(0, 4).join("; "); return; }
+    $(msgEl).textContent = "Saved."; schedule(); if (!S.keepScreenOn) wakeOff(); else wakeOn(); fillSettings();
+  }
+  $("saveSettingsBtn").onclick = () => apply(formSettings(), "settingsMsg");
+  function sizingShow() { const risk = $("sizing").value === "risk"; for (const id of ["riskPct", "maxPositionPct"]) $(id).closest("div").classList.toggle("hidden", !risk); $("tradeUsd").closest("div").classList.toggle("hidden", risk); }
+  $("sizing").onchange = sizingShow;
+  $("applyJsonBtn").onclick = () => { let S; try { S = JSON.parse($("jsonSettings").value); } catch (e) { $("jsonMsg").textContent = "Not saved: that isn't valid JSON."; return; } apply(S, "jsonMsg"); };
+  $("resetBtn").onclick = () => { if (confirm("Delete all paper trades and results, and start every strategy again with fresh pretend money? Your keys and settings stay.")) { bot.resetPaper(); toast("Paper results reset"); } };
+  async function share(text, name, type) {
+    const blob = new Blob([text], { type });
+    try {
+      const file = typeof File !== "undefined" ? new File([blob], name, { type }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  const stamp = () => { const d = new Date(), p = (x) => String(x).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
+  $("exportBtn").onclick = () => share(bot.report(), `stockbot-report-${stamp()}.md`, "text/markdown");
+  $("csvBtn").onclick = () => share(bot.csv(), `stockbot-trades-${stamp()}.csv`, "text/csv");
+
+  // ---------------------------------------------------------------- start
+  setInterval(() => { renderStrip(); if (tab === "home") renderStatus(); }, 15000);
+  showTab("home");
+  if (bot.state.wasRunning) setRunning(true); // carry on after the phone reloads the tab
+})();
+
+</script>
+</body>
+</html>
