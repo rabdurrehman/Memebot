@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1d4ed8">
 <!-- Security policy: build.py replaces the script-src below with SHA-256 fingerprints of this page's two scripts.
      Editing either script by hand without re-running build.py makes the browser refuse to run the app (a blank page). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MstTt0qR99gvrvc71RjvS1J623zhO1nrjYpkUoHH1eI=' 'sha256-hN2dGRqvB2zRVKrRSfXBLZGQaw5HM5Cjvq88TTM4TY4=' https://cdn.jsdelivr.net/npm/@solana/web3.js@1.98.0/lib/index.iife.min.js; connect-src https:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ka1xAT8unrc8gqoqMvg4h7GJbiatJldtBWgrNt6hD60=' 'sha256-mP9JCgxMvFriYxxHDwd+0ruw2pqVbydL4N57/6P1/YI=' https://cdn.jsdelivr.net/npm/@solana/web3.js@1.98.0/lib/index.iife.min.js; connect-src https:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Memebot</title>
 <style>
   :root {
@@ -22,8 +22,16 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { position: sticky; top: 0; z-index: 5; background: var(--blue-d); color: #fff;
-    padding: 12px 16px calc(12px) 16px; display: flex; align-items: center; gap: 10px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--blue-d); color: #fff; }
+  header .hrow { padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+  /* status strip (V1): words first, colour second; LIVE ARMED is a filled red band you can see at arm's length */
+  .strip { background: var(--card); color: var(--text); border-bottom: 1px solid var(--line); padding: 6px 16px 7px; font-size: 12.5px; line-height: 1.5; }
+  .strip .mode { display: inline-block; font-weight: 800; letter-spacing: .04em; padding: 0 7px; border-radius: 6px; border: 1.5px solid currentColor; margin-right: 6px; }
+  .strip.armed { background: #b91c1c; color: #fff; border-bottom-color: #7f1d1d; }
+  .strip.armed .mode { background: #fff; color: #b91c1c; border-color: #fff; }
+  .strip b { font-weight: 700; }
+  .strip .sep { opacity: .55; margin: 0 4px; }
+  .strip .warnword { font-weight: 800; text-decoration: underline; }
   header h1 { font-size: 18px; margin: 0; flex: 1; }
   .dot { width: 11px; height: 11px; border-radius: 50%; background: #9ca3af; display: inline-block; }
   .dot.on { background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.3); }
@@ -83,6 +91,22 @@
   table.lb tr { cursor: pointer; }
   table.lb tr.top td { background: rgba(37, 99, 235, .08); }
   table.lb tr.top td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+  .badge.noise { color: var(--red); } .badge.indicative { color: var(--amber); } .badge.enough { color: var(--green); }
+  details.more { margin-top: 10px; } details.more summary { cursor: pointer; color: var(--blue); font-size: 14px; min-height: 32px; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 13px; margin-top: 6px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .rej { font-size: 13px; padding: 7px 0; border-top: 1px solid var(--line); word-break: break-word; }
+  .st { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  .cnt { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 5px 0; border-top: 1px solid var(--line); }
+  .check { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .check .mark { font-weight: 800; min-width: 92px; white-space: nowrap; }
+  table.dg { width: 100%; border-collapse: collapse; font-size: 13px; } table.dg td, table.dg th { padding: 5px 4px; border-top: 1px solid var(--line); text-align: right; }
+  table.dg td:first-child, table.dg th:first-child { text-align: left; } table.dg th { color: var(--muted); font-size: 11px; border-top: 0; }
+  .sum { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; font-size: 14px; }
+  .sum .lbl { color: var(--muted); } .sum .val { text-align: right; font-weight: 700; } .sum .val small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .sum .tot { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 4px; }
+  .sumhead { font-weight: 800; margin: 12px 0 6px; font-size: 14px; } .sumhead:first-child { margin-top: 0; }
   .toast { position: fixed; left: 12px; right: 12px; bottom: 74px; background: #111827; color: #fff; padding: 12px 14px;
     border-radius: 12px; z-index: 9; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: .95; }
@@ -90,9 +114,12 @@
 </head>
 <body>
 <header>
-  <span id="dot" class="dot"></span>
-  <h1>Memebot</h1>
-  <button id="runBtn" class="small">Start</button>
+  <div class="hrow">
+    <span id="dot" class="dot"></span>
+    <h1>Memebot</h1>
+    <button id="runBtn" class="small">Start</button>
+  </div>
+  <div id="strip" class="strip" role="status" aria-live="polite"></div>
 </header>
 
 <main>
@@ -100,6 +127,10 @@
 
   <!-- HOME -->
   <section id="tab-home">
+    <div class="card" id="summaryCard">
+      <h2>Summary</h2>
+      <div id="summaryBody"></div>
+    </div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <h2 style="margin:0">Status</h2>
@@ -114,9 +145,11 @@
     <div id="strategyCards"></div>
     <div class="card">
       <h2>How to read this</h2>
-      <div class="muted">Each strategy trades its own pretend SOL. Tap a leaderboard row to jump to its card. <b>PF</b> (profit factor) is total wins ÷ total losses:
-        below 1.0 means the strategy loses money. Judge a strategy only after 50+ closed trades. Paper results look
-        better than live ones, which also suffer from delays and failed transactions.</div>
+      <div class="muted">Each strategy trades its own pretend SOL. Tap a leaderboard row to jump to its card.
+        <b>Expectancy</b> is the average result per trade: the main number to judge by. <b>PF</b> (profit factor) is total wins ÷ total losses: below 1.0 loses money.
+        <b>Max drawdown</b> is the biggest fall from a high point. Sample size matters more than any of them:
+        under 30 trades is noise, 30–99 is indicative only, 100+ is enough to consider for live.
+        Paper results look better than live ones, which also suffer delays and failed transactions (see Live › Paper vs live).</div>
     </div>
   </section>
 
@@ -129,11 +162,36 @@
       <select id="anaStrategy" aria-label="Strategy to analyse"></select>
       <div id="anaBody" style="margin-top:8px"></div>
     </div>
+    <div class="card">
+      <h2>Test copies vs their base</h2>
+      <div class="muted">Each copy changes one thing. Compared over the same period, and on the same tokens where both traded.
+        Write down what you expect <i>before</i> judging, and don't change it afterwards.</div>
+      <div id="compareBody" style="margin-top:6px"></div>
+      <button id="saveNotesBtn" class="block hidden" style="margin-top:10px">Save expectations</button>
+    </div>
     <div class="card"><h2>Closed trades</h2><div id="closedList"></div></div>
   </section>
 
   <!-- ACTIVITY -->
   <section id="tab-activity" class="hidden">
+    <div class="card">
+      <h2>Share results</h2>
+      <div class="muted">One file with everything: summary, every strategy's numbers, comparisons, open and recent trades, refusals, timings and this activity log.
+        Attach it in a chat with Claude to review results. Service addresses are cut down to their main domain (so no key in them is included), your wallet
+        address and anything that looks like a key is shortened or hidden (in your notes and names too), and text from token names can't run as code.
+        Still, never type a password, key or recovery phrase into notes or names. Nothing is sent anywhere unless you share the file.</div>
+      <button id="exportBtn" class="block" style="margin-top:10px">Export full report</button>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Why not bought</h2>
+        <select id="rejRange" aria-label="Period for refusal counts and list" style="width:auto"><option value="1">Today</option><option value="7">Last 7 days</option></select></div>
+      <div class="muted" style="margin-top:4px">Every signal that a strategy fired but the bot refused, and the rule that stopped it.
+        Not listed: tokens that matched no strategy (far too many), wait-for-dip signals that expired without a dip, and anything while the bot is paused or the kill switch is on (no signals are checked then).
+        The list shows a repeat of the same token, strategy and rule once per 10 minutes; the counts include every time.</div>
+      <div id="rejCounts" style="margin-top:8px"></div>
+      <h3>Latest refusals</h3>
+      <div id="rejFeed"></div>
+    </div>
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">Activity</h2>
         <label style="margin:0" class="row"><input type="checkbox" id="showRejects" style="width:24px;height:24px"> rejections</label></div>
@@ -183,6 +241,19 @@
       <div class="muted" style="margin-top:8px">Live always starts off when you reopen the page.</div>
     </div>
     <div class="card" id="liveStatsCard"><h3>Live results</h3><div id="liveStats" class="muted">No live trades yet.</div></div>
+    <div class="card">
+      <h2>Paper vs live</h2>
+      <div class="muted">How much worse real trades fill than paper ones, for the live strategy. Slippage = how far the price you got was from the price when the
+        signal (or exit) fired; friction = everything that cost you versus trading exactly at those prices (fees, rent, slippage, waiting to approve).
+        Paper "fills" are Jupiter quotes, so paper slippage only shows quote vs signal, not real fill quality.</div>
+      <div id="gapBody" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>Ready for live?</h2>
+      <div class="muted">Facts about the strategy chosen for live. Passing them doesn't make a strategy profitable; failing any is a reason to wait.</div>
+      <div id="promoBody" style="margin-top:6px"></div>
+      <div class="switch"><label for="drillChk">I did the Phantom test on this version and every step behaved as described</label><input type="checkbox" id="drillChk"></div>
+    </div>
     <div class="card hidden" id="unresolvedCard">
       <h3>Unresolved live trades</h3>
       <div class="muted">A transaction could not be confirmed. Check the signature on solscan.io, then choose what happened.
@@ -249,8 +320,14 @@
       <button id="saveAdvBtn" class="block" style="margin-top:10px">Save advanced settings</button>
     </div>
     <div class="card">
+      <h2>Diagnostics</h2>
+      <div class="muted">How long each step takes (last 100 of each). <b>Approval</b> includes the time you take to approve in Phantom; it isn't the bot being slow.</div>
+      <div id="diagBody" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
       <h2>Data</h2>
       <div class="row">
+        <button id="exportBtn2">Export full report</button>
         <button id="csvBtn">Export trades (CSV)</button>
         <button id="resetBtn">Reset paper results</button>
       </div>
@@ -296,6 +373,14 @@ const Engine = (() => {
   const RISKY_EXT = ["transferFeeConfig", "transferHook", "permanentDelegate", "nonTransferable",
     "defaultAccountState", "confidentialTransferMint", "pausableConfig"];
   const LIVE_PHRASE = "I ACCEPT THE RISK";
+  const STATE_VERSION = 8;            // saved-data format (absent = 7)
+  const BUILD_ID = "2026-12-18-p1.3.3";   // identifies this build for the "Phantom test passed on this build" tick
+  // timed stages for the Diagnostics view (A4)
+  const STAGES = ["tick", "scan", "snapshots", "positions", "positions.fast", "buys", "safety", "safety.mint", "safety.holders", "safety.rugcheck",
+    "safety.quotes", "organic", "paper.quote", "live.quoteToPrompt", "live.approval", "live.confirm"];
+  const BUY_ONLY = new Set(["safety", "safety.mint", "safety.holders", "safety.rugcheck", "safety.quotes", "organic"]);
+  const REJ_STAGES = ["risk-limit", "safety", "score", "regime", "cooldown", "drift", "authority", "budget", "wallet", "quote"];
+  const MAX_MS = 86400000; // a timing longer than a day is a broken reading, not a measurement
 
   const DEFAULTS = {
     pollSeconds: 20,
@@ -337,6 +422,7 @@ const Engine = (() => {
     maxClosedKept: 1500,          // older finished trades are summarised to keep storage small (today's never are)
     quoteExits: true,             // judge exits on a real Jupiter sell quote, not DexScreener's price
     positionCheckSeconds: 5,      // open positions are re-checked this often between full scans
+    diagnostics: { safetyBudgetSec: 10, scanBudgetSec: 30 }, // warn (once per scan) when a stage is slower than this
     paper: {
       enabled: true, startingSol: 10, feePerSwapSol: 0.0006, slippageBps: 300, fallbackSlippagePct: 3,
       matchLiveSize: true,        // paper trades use live.risk.maxSolPerTrade
@@ -415,7 +501,9 @@ const Engine = (() => {
       v.forEach((x, i) => { if (typeof x !== "string" || !re.test(x)) bad(`${f}[${i}]`, "is not valid"); });
     };
     obj(s, "settings");
-    for (const f of ["safety", "paper", "live", "strategies", "alerts"]) obj(s[f], f);
+    for (const f of ["safety", "paper", "live", "strategies", "alerts", "diagnostics"]) obj(s[f], f);
+    rng(s.diagnostics.safetyBudgetSec, "diagnostics.safetyBudgetSec", 1, 600);
+    rng(s.diagnostics.scanBudgetSec, "diagnostics.scanBudgetSec", 1, 600);
     obj(s.paper.risk, "paper.risk"); obj(s.live.risk, "live.risk");
     rng(s.pollSeconds, "pollSeconds", 5, 3600);
     rng(s.positionCheckSeconds, "positionCheckSeconds", 2, 600);
@@ -468,8 +556,9 @@ const Engine = (() => {
         bad(`strategies.${name}.base`, "must be one of the main strategies");
       if (p.label !== undefined && (typeof p.label !== "string" || p.label.length > 80)) bad(`strategies.${name}.label`, "must be a short name");
       if (p.enabled !== undefined) bool(p.enabled, `strategies.${name}.enabled`);
+      if (p.notes !== undefined && (typeof p.notes !== "string" || p.notes.length > 200)) bad(`strategies.${name}.notes`, "must be text of at most 200 characters");
       for (const [k, v] of Object.entries(p)) {
-        if (["base", "label", "enabled"].includes(k) || typeof v === "boolean") continue;
+        if (["base", "label", "enabled", "notes"].includes(k) || typeof v === "boolean") continue;
         // price changes and the smart-exit / break-even levels may be negative; ages, sizes, volumes and ratios may not
         if (/Chg|smartExitDropM5Pct|breakevenFloorPct/.test(k)) rng(v, `strategies.${name}.${k}`, -100, 1e6);
         else rng(v, `strategies.${name}.${k}`, 0, 1e12);
@@ -482,6 +571,37 @@ const Engine = (() => {
     }
     return s;
   }
+
+  // ---------------------------------------------------------------- measurement helpers (Phase 1)
+  const pad2 = (n) => String(n).padStart(2, "0");
+  // local calendar day (UK, including BST), e.g. "2026-12-18"
+  const dayKey = (t) => { const d = new Date(t * 1000); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+  const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  // the local calendar day `back` days before t (by calendar, so the spring/autumn clock changes don't skip or repeat a day)
+  const dayKeyBack = (t, back) => { const d = new Date(t * 1000); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - back); return dayKey(d.getTime() / 1000); };
+  const dayStartBack = (t, back) => { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d.getTime() / 1000; };
+  const isNum = Number.isFinite;
+  // keep only finite numbers (optionally only the listed keys): never let NaN or text into totals
+  const numObj = (o, keys) => {
+    if (!isObj(o)) return undefined;
+    const out = {};
+    for (const [k, v] of Object.entries(o)) if ((!keys || keys.includes(k)) && isNum(v)) out[k] = v;
+    return out;
+  };
+  const SLIP_KEYS = ["signal", "signalAt", "safetyQuote", "safetyAt", "execQuote", "execAt", "fill", "fillAt", "paper"];
+  const EXIT_KEYS = ["trigger", "triggerAt", "quote", "quoteAt", "fill", "fillAt", "tokens", "partial", "manual"];
+  // stage timings: only plausible durations (0 to 24 h) are kept
+  const latObj = (o) => { const n = numObj(o); if (!n) return {}; for (const k of Object.keys(n)) if (!(n[k] >= 0 && n[k] <= MAX_MS)) delete n[k]; return n; };
+  // a timing sample is [milliseconds, 1 = succeeded / 0 = failed]; v8 stored bare numbers (all successes)
+  const sample = (x) => (Array.isArray(x) ? x : [x, 1]);
+  const sample2 = (c) => (isObj(c) ? { n: num(c.n), d: num(c.d) } : { n: num(c), d: num(c) }); // refusal counts, old or new form
+  const median = (a) => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  const quantile = (a, q) => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; };
+  // a fresh per-account archive record: totals plus what's needed to keep drawdown, worst trade, streaks,
+  // daily P&L, slippage and timings honest after old trades are summarised (T2)
+  const newArchive = () => ({ n: 0, wins: 0, losses: 0, total: 0, gw: 0, gl: 0, retSum: 0, legacyN: 0, worst: null, peak: 0, maxDD: 0,
+    curLoss: 0, maxLoss: 0, days: {}, holdS: 0, holdN: 0, slip: {}, lat: {}, firstOpen: null });
+  const AGG = (o) => isObj(o) && isNum(o.s) && Number.isInteger(o.n) && o.n >= 0 && isNum(o.w);
 
   // Saved settings that fail validation are repaired one field at a time (each bad field goes back to its default),
   // so one bad watchlist entry doesn't wipe everyone's limits. Returns null if it can't be repaired.
@@ -525,6 +645,13 @@ const Engine = (() => {
     for (const p of positions) { // fill harmless gaps so nothing downstream sees NaN
       p.openedAt = num(p.openedAt, num(p.closedAt, 0));
       p.realized = num(p.realized, 0);
+      // Phase 1 measurements: kept only if they're clean numbers; damage drops the measurement, never the trade
+      if (p.slip !== undefined) { p.slip = numObj(p.slip, SLIP_KEYS); if (!p.slip) delete p.slip; }
+      if (p.exits !== undefined) { p.exits = Array.isArray(p.exits) ? p.exits.map((e) => numObj(e, EXIT_KEYS)).filter(Boolean).slice(0, 6) : []; }
+      if (p.lat !== undefined) { if (isObj(p.lat)) p.lat = { entry: latObj(p.lat.entry), exit: latObj(p.lat.exit) }; else delete p.lat; }
+      if (p.origTokens !== undefined && !(fin(p.origTokens) && p.origTokens >= 0)) delete p.origTokens;
+      if (p.lastPriceAt !== undefined && !(fin(p.lastPriceAt) && p.lastPriceAt > 0 && p.lastPriceAt >= p.openedAt)) delete p.lastPriceAt; // a price can't be read before buying
+      if (p.exitTrig !== undefined) { const e = numObj(p.exitTrig, ["price", "at", "manual"]); if (e && e.price > 0) p.exitTrig = e; else delete p.exitTrig; }
       if (p.status !== "closed") {
         if (!(fin(p.entryMarketPrice) && p.entryMarketPrice > 0)) p.entryMarketPrice = p.entryPrice;
         if (!(fin(p.peak) && p.peak > 0)) p.peak = p.entryMarketPrice;
@@ -545,10 +672,63 @@ const Engine = (() => {
     for (const [k, a] of Object.entries(isObj(st.archive) ? st.archive : {})) {
       const okArc = isObj(a) && ["n", "wins", "total", "gw", "gl", "retSum"].every((f) => fin(a[f])) &&
         Number.isInteger(a.n) && Number.isInteger(a.wins) && a.n >= 0 && a.wins >= 0 && a.wins <= a.n && a.gw >= 0 && a.gl >= 0;
-      if (okArc) archive[k] = a; else droppedArchive++;
+      if (!okArc) { droppedArchive++; continue; }
+      // v7 summaries have no drawdown/worst/streak/daily/slippage history: mark those trades as "legacy" (unknown),
+      // start the new measures from the known total, and say so in the UI rather than show zeros
+      const m = { ...newArchive(), ...a };
+      if (!(Number.isInteger(a.legacyN) && a.legacyN >= 0 && a.legacyN <= a.n)) m.legacyN = a.n;
+      m.worst = isNum(a.worst) ? a.worst : null;
+      m.peak = isNum(a.peak) ? Math.max(a.peak, a.total) : Math.max(0, a.total);
+      m.maxDD = isNum(a.maxDD) && a.maxDD >= 0 ? a.maxDD : 0;
+      for (const f of ["curLoss", "maxLoss"]) m[f] = Number.isInteger(a[f]) && a[f] >= 0 ? a[f] : 0;
+      for (const f of ["holdS", "holdN"]) m[f] = isNum(a[f]) && a[f] >= 0 ? a[f] : 0;
+      // strict loss count (P&L below zero); older summaries didn't keep it, so their breakevens count as losses there
+      m.losses = Number.isInteger(a.losses) && a.losses >= 0 && a.losses <= a.n - a.wins ? a.losses : a.n - a.wins;
+      m.firstOpen = isNum(a.firstOpen) ? a.firstOpen : null;
+      m.days = {};
+      if (isObj(a.days)) for (const d of Object.keys(a.days).filter((x) => DAY_RE.test(x)).sort().slice(-90)) if (isNum(a.days[d])) m.days[d] = a.days[d];
+      m.slip = {};
+      if (isObj(a.slip)) for (const f of ["entry", "exit", "fric"]) if (AGG(a.slip[f])) m.slip[f] = { s: a.slip[f].s, n: a.slip[f].n, w: a.slip[f].w };
+      m.lat = {};
+      if (isObj(a.lat)) for (const [st, v] of Object.entries(a.lat))
+        if (STAGES.includes(st) && isObj(v) && isNum(v.s) && Number.isInteger(v.n) && v.n >= 0 && v.s >= 0 && v.s <= v.n * MAX_MS && isNum(v.m) && v.m >= 0 && v.m <= MAX_MS) m.lat[st] = { s: v.s, n: v.n, m: v.m };
+      archive[k] = m;
     }
     const liveFees = (Array.isArray(st.liveFees) ? st.liveFees : []).filter((f) => isObj(f) && fin(f.t) && fin(f.sol) && f.sol >= 0);
-    return { ...st, positions, accounts, archive, liveFees,
+    // "why not bought" feed (V5): bounded, plain fields only
+    const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+    const rejections = (Array.isArray(st.rejections) ? st.rejections : []).filter((r) => isObj(r) && fin(r.t) &&
+      typeof r.mint === "string" && r.mint.length <= 64 && REJ_STAGES.includes(r.stage) && typeof r.rule === "string")
+      .slice(0, 300).map((r) => ({ t: r.t, mint: r.mint, symbol: str(r.symbol, 40) || "?", strategy: str(r.strategy, 40), account: str(r.account, 60),
+        stage: r.stage, rule: str(r.rule, 120), value: fin(r.value) ? r.value : null, threshold: fin(r.threshold) ? r.threshold : null }));
+    const rejCounts = {};
+    if (isObj(st.rejCounts)) for (const d of Object.keys(st.rejCounts).filter((x) => DAY_RE.test(x)).sort().slice(-8)) {
+      const day = st.rejCounts[d]; if (!isObj(day)) continue;
+      rejCounts[d] = {};
+      for (const side of ["paper", "live"]) {
+        if (!isObj(day[side])) continue;
+        rejCounts[d][side] = {};
+        for (const [k, v] of Object.entries(day[side])) {
+          if (k.length > 200) continue;
+          if (Number.isInteger(v) && v > 0) rejCounts[d][side][k] = { n: v, d: v }; // v8 kept one number
+          else if (isObj(v) && Number.isInteger(v.n) && Number.isInteger(v.d) && v.n >= v.d && v.d > 0) rejCounts[d][side][k] = { n: v.n, d: v.d };
+        }
+      }
+    }
+    // stage timings (A4): recent samples per known stage
+    const diag = {};
+    if (isObj(st.diag)) for (const [k, v] of Object.entries(st.diag)) if (STAGES.includes(k) && Array.isArray(v))
+      diag[k] = v.map(sample).filter((x) => x.length === 2 && fin(x[0]) && x[0] >= 0 && x[0] <= MAX_MS && (x[1] === 0 || x[1] === 1)).slice(-100);
+    // your expectations for test copies: when written, and what they said before if changed
+    const noteMeta = {};
+    if (isObj(st.noteMeta)) for (const [k, v] of Object.entries(st.noteMeta)) if (isObj(v) && fin(v.at)) noteMeta[k] = { at: v.at, after: Number.isInteger(v.after) && v.after >= 0 ? v.after : 0,
+      prev: typeof v.prev === "string" ? v.prev.slice(0, 200) : null, prevAt: fin(v.prevAt) ? v.prevAt : null, changed: !!v.changed, late: !!v.late };
+    // your own record that the Phantom test passed: which build, and when
+    const drill = isObj(st.drill) && typeof st.drill.build === "string" ? { build: st.drill.build.slice(0, 40), at: fin(st.drill.at) ? st.drill.at : null }
+      : typeof st.drillBuild === "string" ? { build: st.drillBuild.slice(0, 40), at: null } : null;
+    const { drillBuild, ...rest } = st;
+    return { ...rest, positions, accounts, archive, liveFees, rejections, rejCounts, diag, noteMeta, drill,
+      stateVersion: num(st.stateVersion, 7),
       events: Array.isArray(st.events) ? st.events.filter((e) => isObj(e) && typeof e.msg === "string").slice(0, 400) : [],
       solUsd: num(st.solUsd, 0), nextId: Math.max(num(st.nextId, 1), maxId + 1), kill: !!st.kill,
       dropped: st.positions.length - positions.length, droppedArchive };
@@ -840,7 +1020,8 @@ const Engine = (() => {
 
   // ---------------------------------------------------------------- state
   function freshState(settings) {
-    return { settings: deepMerge(DEFAULTS, settings || {}), accounts: {}, positions: [], events: [], kill: false, nextId: 1 };
+    return { settings: deepMerge(DEFAULTS, settings || {}), accounts: {}, positions: [], events: [], kill: false, nextId: 1,
+      stateVersion: STATE_VERSION, archive: {}, liveFees: [], rejections: [], rejCounts: {}, diag: {}, noteMeta: {}, drill: null };
   }
 
   // ---------------------------------------------------------------- engine
@@ -850,6 +1031,8 @@ const Engine = (() => {
       this.key = opts.key || "memebot_state";
       this.fetch = opts.fetch;
       this.clock = opts.clock || (() => Date.now() / 1000);
+      // monotonic millisecond clock for stage timings (A4); tests inject their own
+      this.ms = opts.msClock || (() => (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()));
       this.sleep = opts.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
       this.onChange = opts.onChange || (() => {});
       this.onAlert = opts.onAlert || (() => {});
@@ -921,6 +1104,10 @@ const Engine = (() => {
       }
       if (warnings.length) this.loadWarning = warnings.join(" ");
       delete st.dropped; delete st.droppedArchive;
+      if (st.stateVersion < STATE_VERSION) { // v7 → v8: new measurement fields start empty; nothing existing is changed
+        st.events.unshift({ t: Date.now() / 1000, level: "info", msg: "Saved data updated for the new measurements. Trades from before this update have no slippage or timing data." });
+        st.stateVersion = STATE_VERSION;
+      }
       // A live trade that was in progress when the page closed: we can't know if it landed. Ask the user.
       for (const p of st.positions) {
         if (p.status === "pending") { p.status = "unknown"; }
@@ -938,12 +1125,13 @@ const Engine = (() => {
         this.saveError = "storage unavailable";
         ok = false;
       } else {
-        try { this.storage.setItem(this.key, JSON.stringify(this.state)); this.saveError = null; }
+        let txt = null;
+        try { txt = JSON.stringify(this.state); this.storage.setItem(this.key, txt); this.saveError = null; this.lastSaveBytes = txt.length; }
         catch (e) {
           // storage full: summarise more aggressively and try once more
           const before = this.closed().length;
           this.compact(Math.min(300, Math.floor(before / 2)));
-          try { this.storage.setItem(this.key, JSON.stringify(this.state)); this.saveError = null; }
+          try { const txt2 = JSON.stringify(this.state); this.storage.setItem(this.key, txt2); this.saveError = null; this.lastSaveBytes = txt2.length; }
           catch (e2) {
             if (!this.saveError) this.log("warn", "Could not save: this browser's storage is full. New live buys are blocked until it can save. Export trades (CSV), then reset paper results.");
             this.saveError = String(e2);
@@ -970,10 +1158,27 @@ const Engine = (() => {
       closed.sort((a, b) => a.closedAt - b.closedAt);
       const old = closed.slice(0, closed.length - keep), ids = new Set(old.map((p) => p.id));
       const arc = (this.state.archive = this.state.archive || {});
-      for (const p of old) {
-        const a = (arc[p.account] = arc[p.account] || { n: 0, wins: 0, total: 0, gw: 0, gl: 0, retSum: 0 });
+      for (const p of old) { // oldest first, so the running drawdown and streaks stay in order
+        const a = (arc[p.account] = arc[p.account] || newArchive());
         a.n++; a.total += p.pnl; a.retSum += p.size ? (100 * p.pnl) / p.size : 0;
         if (p.pnl > 0) { a.wins++; a.gw += p.pnl; } else a.gl += -p.pnl;
+        if (p.pnl < 0) a.losses = (a.losses || 0) + 1;
+        if (p.openedAt > 0) a.firstOpen = a.firstOpen === null || a.firstOpen === undefined ? p.openedAt : Math.min(a.firstOpen, p.openedAt);
+        a.peak = Math.max(a.peak, a.total); a.maxDD = Math.max(a.maxDD, a.peak - a.total);
+        a.worst = a.worst === null ? p.pnl : Math.min(a.worst, p.pnl);
+        if (p.pnl < 0) { a.curLoss++; a.maxLoss = Math.max(a.maxLoss, a.curLoss); } else a.curLoss = 0;
+        const dk = dayKey(p.closedAt); a.days[dk] = (a.days[dk] || 0) + p.pnl;
+        const dks = Object.keys(a.days).sort(); while (dks.length > 90) delete a.days[dks.shift()];
+        if (p.closedAt >= p.openedAt && p.openedAt > 0) { a.holdS += (p.closedAt - p.openedAt) / 60; a.holdN++; }
+        const m = this.tradeMetrics(p);
+        for (const [f, v, worse] of [["entry", m.entrySlipPct, Math.max], ["exit", m.exitSlipPct, Math.max], ["fric", m.frictionPct, Math.max]]) {
+          if (v === null) continue;
+          const g = (a.slip[f] = a.slip[f] || { s: 0, n: 0, w: v }); g.s += v; g.n++; g.w = worse(g.w, v);
+        }
+        for (const phase of ["entry", "exit"]) for (const [st, ms] of Object.entries((p.lat && p.lat[phase]) || {})) {
+          if (!STAGES.includes(st) || !(ms >= 0 && ms <= MAX_MS)) continue;
+          const g = (a.lat[st] = a.lat[st] || { s: 0, n: 0, m: 0 }); g.s += ms; g.n++; g.m = Math.max(g.m, ms);
+        }
       }
       this.state.positions = this.state.positions.filter((p) => !ids.has(p.id));
       this.log("info", `Summarised ${old.length} old trades to save space (totals kept; export CSV first if you want every detail)`);
@@ -981,9 +1186,14 @@ const Engine = (() => {
     }
     updateSettings(newSettings) {
       const next = validateSettings(deepMerge(DEFAULTS, newSettings)); // throws with the field name if invalid
+      // expectations (notes) that changed, by any route: dated below, after the new settings are accepted
+      const noteText = (x, k) => (x.strategies[k] && typeof x.strategies[k].notes === "string" ? x.strategies[k].notes : "");
+      const noteChanges = Object.keys(next.strategies).filter((k) => noteText(next, k) !== noteText(this.state.settings, k))
+        .map((k) => [k, noteText(this.state.settings, k), noteText(next, k)]);
       // anything live trading trusts: its limits and strategy, the safety checks, and every service address
       // (the RPC reports balances and confirmations; Jupiter builds the transaction)
-      const liveKey = (x) => JSON.stringify([x.live, x.strategies[x.live.strategy], x.safety, x.rpcUrl, x.jupiterBase, x.dexBase, x.rugcheckBase]);
+      const liveStrat = (x) => { const v = { ...x.strategies[x.live.strategy] }; delete v.notes; return v; }; // notes are for you, not trading
+      const liveKey = (x) => JSON.stringify([x.live, liveStrat(x), x.safety, x.rpcUrl, x.jupiterBase, x.dexBase, x.rugcheckBase]);
       const liveChanged = liveKey(next) !== liveKey(this.state.settings);
       this.state.settings = next;
       if (this.liveArmed && liveChanged) this.disarmLive("live settings changed; type the phrase again to turn live back on");
@@ -994,13 +1204,33 @@ const Engine = (() => {
       }
       this.api = new Api(this.state.settings, this.fetch, this.health);
       this.safetyCache = {};
+      if (noteChanges.length) this.recordNotes(noteChanges);
       this.save();
+    }
+    // Date each expectation. One written or changed after the copy already has trades isn't a pre-registered expectation:
+    // it's flagged ("late" if it's the first, "changed" if it replaced an earlier one), and the earlier wording is kept.
+    recordNotes(changes) {
+      const now = this.clock(), meta = (this.state.noteMeta = this.state.noteMeta || {});
+      for (const [name, old, next] of changes) {
+        const n = this.stats(`paper:${name}`).closed, prev = meta[name];
+        if (!next) { delete meta[name]; this.log("info", `Expectation for ${this.label(name)} removed`); continue; }
+        const changed = !!old && n > 0, late = !old && n > 0;
+        meta[name] = { at: now, after: n, prev: old || null, prevAt: prev ? prev.at : null,
+          changed: changed || !!(prev && prev.changed), late: late || !!(prev && prev.late) };
+        if (changed) this.log("warn", `Expectation for ${this.label(name)} changed after ${n} trade${n === 1 ? "" : "s"} were in. It said: "${old}"`);
+        else if (late) this.log("warn", `Expectation for ${this.label(name)} first written after ${n} trade${n === 1 ? "" : "s"} were in (not a before-the-results expectation)`);
+        else this.log("info", `Expectation for ${this.label(name)} written before any trades`);
+      }
     }
     resetPaper() {
       this.state.positions = this.state.positions.filter((p) => p.mode === "live");
       for (const k of Object.keys(this.state.accounts)) if (k.startsWith("paper:")) delete this.state.accounts[k];
       for (const k of Object.keys(this.state.archive || {})) if (k.startsWith("paper:")) delete this.state.archive[k];
       this.dips = {}; this.edgeCache = {};
+      this.state.rejections = (this.state.rejections || []).filter((r) => r.account === "live");
+      // existing expectations now come before the fresh run's trades: re-date them, clear the old run's flags
+      for (const [k, m] of Object.entries(this.state.noteMeta || {})) this.state.noteMeta[k] = { at: this.clock(), after: 0, prev: m.prev, prevAt: m.prevAt, changed: false, late: false, rebased: true };
+      for (const d of Object.values(this.state.rejCounts || {})) delete d.paper;
       this.log("info", "Paper results reset");
       this.save();
     }
@@ -1028,7 +1258,7 @@ const Engine = (() => {
     }
     stats(account) {
       const cl = this.closed(account), op = this.open(account);
-      const arc = (this.state.archive || {})[account] || { n: 0, wins: 0, total: 0, gw: 0, gl: 0, retSum: 0 };
+      const arc = (this.state.archive || {})[account] || newArchive();
       const pnls = cl.map((p) => p.pnl);
       const n = pnls.length + arc.n;
       const winsN = pnls.filter((x) => x > 0).length + arc.wins;
@@ -1038,48 +1268,178 @@ const Engine = (() => {
       const retSum = cl.reduce((a, p) => a + (p.size ? (100 * p.pnl) / p.size : 0), 0) + arc.retSum;
       const acc = this.state.accounts[account];
       const openValue = op.reduce((a, p) => a + this.valueNow(p), 0);
-      let run = arc.total;
-      const curve = cl.slice().sort((a, b) => a.closedAt - b.closedAt).map((p) => (run += p.pnl));
+      // walk the kept trades in order, continuing from where the summarised (archived) ones left off
+      const sorted = cl.slice().sort((a, b) => a.closedAt - b.closedAt);
+      let run = arc.total, peak = Math.max(num(arc.peak, 0), arc.total), maxDD = num(arc.maxDD, 0);
+      let worst = arc.worst, cur = num(arc.curLoss, 0), longest = num(arc.maxLoss, 0);
+      const curve = [];
+      for (const p of sorted) {
+        run += p.pnl; curve.push(run);
+        peak = Math.max(peak, run); maxDD = Math.max(maxDD, peak - run);
+        worst = worst === null ? p.pnl : Math.min(worst, p.pnl);
+        if (p.pnl < 0) { cur++; longest = Math.max(longest, cur); } else cur = 0;
+      }
       if (arc.n) curve.unshift(arc.total);
+      // losses = trades that lost money (P&L below zero); breakevens are neither wins nor losses
+      const losses = cl.filter((p) => p.pnl < 0).length + num(arc.losses, arc.n - arc.wins);
+      const holds = sorted.filter((p) => p.openedAt > 0 && p.closedAt >= p.openedAt).map((p) => (p.closedAt - p.openedAt) / 60);
+      const holdAllN = holds.length + num(arc.holdN, 0);
+      const start = acc ? acc.start : account.startsWith("paper:") ? this.state.settings.paper.startingSol : null;
+      // slippage and friction (A1): exact median/p90 over kept trades; mean over everything incl. summarised trades
+      const m = sorted.map((p) => this.tradeMetrics(p));
+      const slipStat = (key, f) => {
+        const vals = m.map((x) => x[key]).filter((v) => v !== null), g = (arc.slip || {})[f];
+        const allN = vals.length + (g ? g.n : 0);
+        return { n: vals.length, allN, median: median(vals), p90: quantile(vals, 0.9),
+          mean: allN ? (vals.reduce((a, b) => a + b, 0) + (g ? g.s : 0)) / allN : null };
+      };
       return {
         closed: n, open: op.length, winRate: n ? (100 * winsN) / n : 0, total, pf: gl ? gw / gl : gw ? Infinity : 0,
         avgRetPct: n ? retSum / n : 0, inPositions: op.reduce((a, p) => a + p.size, 0), openValue,
         unrealized: op.reduce((a, p) => a + this.valueNow(p) - p.size, 0),
         cash: acc ? acc.cash : null, start: acc ? acc.start : null,
         value: acc ? acc.cash + openValue : account.startsWith("paper:") ? this.state.settings.paper.startingSol + total : null, curve,
+        // T2: judge on more than P&L
+        expectancySol: n ? total / n : 0, expectancyPct: n ? retSum / n : 0,
+        avgWin: winsN ? gw / winsN : null, avgLoss: losses ? gl / losses : null,
+        maxDD, maxDDPct: start ? (100 * maxDD) / start : null, worst, longestLossStreak: longest, curLossStreak: cur,
+        medianHoldMin: median(holds), avgHoldMin: holdAllN ? (holds.reduce((a, b) => a + b, 0) + num(arc.holdS, 0)) / holdAllN : null,
+        keptN: cl.length, legacyN: num(arc.legacyN, 0), firstOpen: Math.min(...sorted.map((p) => p.openedAt), isNum(arc.firstOpen) ? arc.firstOpen : Infinity),
+        slip: { entry: slipStat("entrySlipPct", "entry"), exit: slipStat("exitSlipPct", "exit"), friction: slipStat("frictionPct", "fric") },
       };
+    }
+    // Per-trade execution measures (A1). Positive = worse for you. null = not measured (older trades, write-offs).
+    tradeMetrics(p) {
+      const out = { entrySlipPct: null, exitSlipPct: null, frictionPct: null, quoteToFillPct: null, approvalSec: null };
+      const sl = p.slip;
+      if (sl && sl.signal > 0 && sl.fill > 0) out.entrySlipPct = 100 * (sl.fill / sl.signal - 1);
+      if (sl && sl.execQuote > 0 && sl.fill > 0 && !sl.paper) out.quoteToFillPct = 100 * (sl.fill / sl.execQuote - 1);
+      const all = p.exits || [];
+      // Exit slippage and friction need every token accounted for: a final sale must be recorded, and (when the bought
+      // amount is known) the recorded sales must cover at least 99% of it. A partial sale followed by a write-off or a
+      // sale you confirmed by hand has no price for the rest, so both are "not measured" rather than made-up numbers.
+      const soldTok = all.reduce((a, e) => a + num(e.tokens), 0);
+      const covered = all.some((e) => !e.partial) && (!(p.origTokens > 0) || soldTok >= 0.99 * p.origTokens);
+      const ex = all.filter((e) => e.trigger > 0 && e.fill > 0 && e.tokens > 0);
+      const exTok = ex.reduce((a, e) => a + e.tokens, 0);
+      if (covered && ex.length === all.length && exTok > 0) out.exitSlipPct = ex.reduce((a, e) => a + (e.tokens / exTok) * 100 * (1 - e.fill / e.trigger), 0);
+      // friction: what the trade would have made at exactly the signal and trigger prices, minus what it really made
+      // (fees, rent, slippage and delays together), as % of the trade size
+      if (p.status === "closed" && covered && p.size > 0 && sl && sl.signal > 0 && all.length && all.every((e) => e.trigger > 0 && e.tokens > 0)) {
+        const tok = all.reduce((a, e) => a + e.tokens, 0);
+        const ideal = all.reduce((a, e) => a + (e.tokens / tok) * (e.trigger / sl.signal), 0) - 1;
+        out.frictionPct = 100 * (ideal - p.pnl / p.size);
+      }
+      if (p.lat && p.lat.entry && isNum(p.lat.entry["live.approval"])) out.approvalSec = p.lat.entry["live.approval"] / 1000;
+      return out;
+    }
+    // Today's P&L for one account (local midnight). The status strip and the daily loss limit both use this,
+    // so they can never disagree. realized = closed today; unrealized = open positions now; fees = failed live txs today.
+    dayPnl(account) {
+      const today = dayStart(this.clock());
+      const realized = this.closed(account).filter((p) => p.closedAt >= today).reduce((a, p) => a + num(p.pnl), 0);
+      const fees = account === "live" ? (Array.isArray(this.state.liveFees) ? this.state.liveFees : [])
+        .filter((f) => f && f.t >= today).reduce((a, f) => a + num(f.sol), 0) : 0;
+      const open = this.open(account), val = (p) => num(this.valueNow(p), 0) - p.size;
+      const unrealized = open.reduce((a, p) => a + val(p), 0);
+      const openLoss = -open.reduce((a, p) => a + Math.min(0, val(p)), 0);
+      return { realized, fees, unrealized, openLoss, total: realized + unrealized - fees };
+    }
+    // Paper, all strategies combined: closed today, and open positions since they were bought (not "today")
+    paperDay() {
+      const S = this.state.settings, on = S.paper.enabled ? Object.keys(S.strategies).filter((k) => S.strategies[k].enabled).map((k) => `paper:${k}`) : [];
+      const accts = [...new Set([...on, ...Object.keys(this.state.accounts), ...this.state.positions.map((p) => p.account)])].filter((k) => k.startsWith("paper:"));
+      return accts.reduce((o, k) => { const d = this.dayPnl(k); o.realized += d.realized; o.unrealized += d.unrealized; return o; }, { realized: 0, unrealized: 0, strategies: accts.length });
+    }
+    paperDayPnl() {
+      const accts = [...new Set([...Object.keys(this.state.accounts), ...this.state.positions.map((p) => p.account)])].filter((k) => k.startsWith("paper:"));
+      return accts.reduce((a, k) => a + this.dayPnl(k).total, 0);
     }
 
     // risk ------------------------------------------------------------
-    halted(account, limits) {
-      if (this.state.kill) return "kill switch is on";
-      if (account === "live" && this.liveHalt) return this.liveHalt;
+    halted(account, limits) { const h = this.haltInfo(account, limits); return h ? h.reason : null; }
+    haltInfo(account, limits) {
+      if (this.state.kill) return { reason: "kill switch is on", rule: "kill switch", stage: "authority" };
+      if (account === "live" && this.liveHalt) return { reason: this.liveHalt, rule: "live buying paused (unconfirmed trade)" };
       const today = dayStart(this.clock());
-      const fees = Array.isArray(this.state.liveFees) ? this.state.liveFees : [];
-      const realized = -this.closed(account).filter((p) => p.closedAt >= today).reduce((a, p) => a + num(p.pnl), 0)
-        + (account === "live" ? fees.filter((f) => f && f.t >= today).reduce((a, f) => a + num(f.sol), 0) : 0);
-      const openLoss = -this.open(account).reduce((a, p) => a + Math.min(0, num(this.valueNow(p), 0) - p.size), 0);
-      const lost = realized + openLoss;
-      if (!Number.isFinite(lost)) return "can't work out today's losses (damaged trade data)"; // never let NaN slip past the limit
+      const d = this.dayPnl(account);
+      const lost = -d.realized + d.fees + d.openLoss;
+      if (!Number.isFinite(lost)) return { reason: "can't work out today's losses (damaged trade data)", rule: "daily loss limit" }; // never let NaN slip past
       if (lost >= limits.dailyLossLimitSol)
-        return `daily loss limit hit (${lost.toFixed(4)} SOL today${openLoss > 0 ? `, incl. ${openLoss.toFixed(4)} on open trades` : ""})`;
+        return { reason: `daily loss limit hit (${lost.toFixed(4)} SOL today${d.openLoss > 0 ? `, incl. ${d.openLoss.toFixed(4)} on open trades` : ""})`,
+          rule: "daily loss limit (SOL lost today)", value: lost, threshold: limits.dailyLossLimitSol };
       const trades = this.state.positions.filter((p) => p.account === account && p.openedAt >= today).length;
-      if (trades >= limits.maxTradesPerDay) return "max trades per day reached";
+      if (trades >= limits.maxTradesPerDay) return { reason: "max trades per day reached", rule: "max trades per day", value: trades, threshold: limits.maxTradesPerDay };
       return null;
     }
     canOpen(account, limits, mint, available) {
-      const h = this.halted(account, limits);
-      if (h) return { ok: false, reason: h };
+      const h = this.haltInfo(account, limits);
+      if (h) return { ok: false, ...h };
       const op = this.open(account);
-      if (op.some((p) => p.mint === mint)) return { ok: false, reason: "already holding" };
-      if (account === "live" && this.unresolved().length) return { ok: false, reason: "unresolved live trade" };
-      if (op.length >= limits.maxOpenPositions) return { ok: false, reason: "max open positions" };
+      if (op.some((p) => p.mint === mint)) return { ok: false, reason: "already holding", rule: "already holding" };
+      if (account === "live" && this.unresolved().length) return { ok: false, reason: "unresolved live trade", rule: "unresolved live trade", value: this.unresolved().length, threshold: 0 };
+      if (op.length >= limits.maxOpenPositions) return { ok: false, reason: "max open positions", rule: "max open positions", value: op.length, threshold: limits.maxOpenPositions };
       const last = Math.max(0, ...this.closed(account).filter((p) => p.mint === mint).map((p) => p.closedAt));
-      if (last && this.clock() - last < limits.cooldownMinutes * 60) return { ok: false, reason: "cooldown" };
+      if (last && this.clock() - last < limits.cooldownMinutes * 60)
+        return { ok: false, reason: "cooldown", rule: "same-token cooldown (minutes since last sale)", stage: "cooldown", value: (this.clock() - last) / 60, threshold: limits.cooldownMinutes };
       const exposure = op.reduce((a, p) => a + p.size, 0);
       const size = Math.min(limits.maxSolPerTrade, limits.maxTotalExposureSol - exposure, available - limits.minSolReserve);
-      if (!(size > 0) || size < limits.maxSolPerTrade * 0.5) return { ok: false, reason: "not enough room" };
+      if (!(size > 0) || size < limits.maxSolPerTrade * 0.5)
+        return { ok: false, reason: "not enough room", rule: "not enough room (SOL available for this trade)", value: Math.max(0, size), threshold: limits.maxSolPerTrade * 0.5 };
       return { ok: true, size: Math.round(size * 1e6) / 1e6 };
+    }
+
+    // "Why not bought" (V5): every signal that reached a decision and was refused, with the rule and the measured value.
+    // Deduped per token + strategy + rule for 10 minutes so one stubborn token can't flood the feed.
+    recordRejection({ snap, strategy, account, stage, rule, value, threshold }) {
+      if (!snap || !REJ_STAGES.includes(stage) || !rule) return false;
+      const now = this.clock(), key = `${snap.mint}|${strategy}|${account}|${rule}`;
+      this.rejSeen = this.rejSeen || {};
+      const dup = this.rejSeen[key] && now - this.rejSeen[key] < 600;
+      const counts = (this.state.rejCounts = this.state.rejCounts || {}), dk = dayKey(now), side = account === "live" ? "live" : "paper";
+      const day = (counts[dk] = counts[dk] || {}), bucket = (day[side] = day[side] || {}), ck = `${stage}|${String(rule).slice(0, 120)}`;
+      const c = (bucket[ck] = isObj(bucket[ck]) ? bucket[ck] : { n: 0, d: 0 });
+      c.n++; // every refusal counts
+      const days = Object.keys(counts).sort(); while (days.length > 8) delete counts[days.shift()];
+      if (dup) return false; // ...but the feed (and the "distinct" count) shows a repeat only once per 10 minutes
+      c.d++;
+      this.rejSeen[key] = now;
+      const list = (this.state.rejections = this.state.rejections || []);
+      list.unshift({ t: now, mint: String(snap.mint).slice(0, 64), symbol: String(snap.symbol || "?").slice(0, 40), strategy: String(strategy || "").slice(0, 40),
+        account: String(account || "").slice(0, 60), stage, rule: String(rule).slice(0, 120), value: isNum(value) ? value : null, threshold: isNum(threshold) ? threshold : null });
+      if (list.length > 300) list.length = 300;
+      return true;
+    }
+    // Counts by rule over the last `days` local days (1 = today), paper and live kept apart.
+    rejectionSummary(days, side) {
+      const keys = new Set(); const t = this.clock();
+      for (let i = 0; i < days; i++) keys.add(dayKeyBack(t, i)); // calendar days: safe across clock changes
+      const tot = {};
+      for (const [d, v] of Object.entries(this.state.rejCounts || {})) {
+        if (!keys.has(d)) continue;
+        for (const sd of side ? [side] : ["paper", "live"]) for (const [k, c] of Object.entries((v && v[sd]) || {})) {
+          const x = sample2(c), g = (tot[k] = tot[k] || { n: 0, d: 0 }); g.n += x.n; g.d += x.d;
+        }
+      }
+      return Object.entries(tot).map(([k, g]) => { const i = k.indexOf("|"); return { stage: k.slice(0, i), rule: k.slice(i + 1), count: g.n, distinct: g.d }; })
+        .sort((a, b) => b.count - a.count);
+    }
+    // the feed entries inside the same period as the counts (today, or the last 7 calendar days)
+    rejectionsSince(days) { const from = dayStartBack(this.clock(), days - 1); return (this.state.rejections || []).filter((r) => r.t >= from); }
+    // Stage timings (A4): one sample per measured stage, newest 100 kept for the Diagnostics view.
+    // ok = false records a step that failed or was abandoned (declined, timed out, errored), so slow failures aren't hidden
+    timing(stage, ms, ok = true) {
+      // failures in steps only the buy step runs (exits run on their own timer, so their failures don't count here)
+      if (!ok && BUY_ONLY.has(stage)) this.buyStepFails = (this.buyStepFails || 0) + 1;
+      if (!STAGES.includes(stage) || !isNum(ms) || ms < 0 || ms > MAX_MS) return;
+      const d = (this.state.diag = this.state.diag || {}), arr = (d[stage] = d[stage] || []);
+      arr.push([Math.round(ms), ok ? 1 : 0]); if (arr.length > 100) arr.splice(0, arr.length - 100);
+    }
+    diagnostics() {
+      return STAGES.map((st) => {
+        const a = ((this.state.diag || {})[st] || []).map(sample), ms = a.map((x) => x[0]);
+        return { stage: st, n: a.length, failed: a.filter((x) => !x[1]).length, median: median(ms), p90: quantile(ms, 0.9) };
+      }).filter((r) => r.n);
     }
 
     params(name) {
@@ -1097,8 +1457,10 @@ const Engine = (() => {
       const hit = this.orgCache[mint];
       if (hit && this.clock() - hit.at < 600) return hit.v;
       let v = null;
-      try { v = await this.api.tokenInfo(mint); this.orgError = null; }
+      const t0 = this.ms();
+      try { v = await this.api.tokenInfo(mint); this.orgError = null; this.timing("organic", this.ms() - t0); }
       catch (e) {
+        this.timing("organic", this.ms() - t0, false);
         if (!this.orgError) this.log("warn", `Organic score unavailable (${e.message || e}); that filter is skipped until it's back`);
         this.orgError = e.message || String(e);
       }
@@ -1171,38 +1533,53 @@ const Engine = (() => {
       if (!noCache && hit && this.clock() - hit.at < (hit.error ? 120 : c.cacheMinutes * 60)) {
         // the expensive on-chain checks can be reused, but liquidity comes from this scan's data
         if (hit.ok && snap.liquidityUsd < c.minLiquidityUsd)
-          return { ok: false, reasons: [`liquidity $${Math.round(snap.liquidityUsd).toLocaleString()} too low`], details: hit.details, fresh: true };
+          return { ok: false, reasons: [`liquidity $${Math.round(snap.liquidityUsd).toLocaleString()} too low`], details: hit.details, fresh: true,
+            rule: "liquidity (USD)", value: snap.liquidityUsd, threshold: c.minLiquidityUsd };
         return { ...hit, fresh: false };
       }
       let res;
+      const t0 = this.ms();
       try { res = await this.runSafety(snap, tradeSol, slippageBps, c); }
-      catch (e) { res = { ok: false, error: true, reasons: [`check error: ${e.message || e}`], details: {} }; }
+      catch (e) { res = { ok: false, error: true, reasons: [`check error: ${e.message || e}`], details: e.safetyDetails || {}, rule: "check error (service failed)" }; }
+      const took = this.ms() - t0;
+      this.timing("safety", took, !res.error);
+      this.tickSlowSafety = Math.max(this.tickSlowSafety || 0, took);
+      (res.details = res.details || {}).lat = { ...(res.details.lat || {}), safety: took };
       res.at = this.clock();
       this.safetyCache[cacheKey] = res;
       return { ...res, fresh: true };
     }
     async runSafety(snap, tradeSol, slippageBps, c) {
-      const d = {};
-      const fail = (r) => ({ ok: false, reasons: [r], details: d });
-      if (snap.liquidityUsd < c.minLiquidityUsd) return fail(`liquidity $${Math.round(snap.liquidityUsd).toLocaleString()} too low`);
-      const info = await this.api.mintInfo(snap.mint);
+      const d = { lat: {} };
+      const fail = (r, rule, value, threshold) => ({ ok: false, reasons: [r], details: d, rule, value, threshold });
+      // Each step is timed, success or failure, around the same single await as before (no extra async layers, so the
+      // order in which things happen is exactly what it was). A failed step is recorded and its error goes on up.
+      const rec = (stage, s0, ok) => { const ms = this.ms() - s0; d.lat[stage] = (d.lat[stage] || 0) + ms; this.timing(stage, ms, ok); };
+      if (snap.liquidityUsd < c.minLiquidityUsd) return fail(`liquidity $${Math.round(snap.liquidityUsd).toLocaleString()} too low`, "liquidity (USD)", snap.liquidityUsd, c.minLiquidityUsd);
+      let s0 = this.ms(), info;
+      try { info = await this.api.mintInfo(snap.mint); } catch (e) { rec("safety.mint", s0, false); e.safetyDetails = d; throw e; }
+      rec("safety.mint", s0, true);
       d.decimals = info.decimals;
       d.supply = info.supply;
-      if (c.requireNoMintAuthority && info.mintAuthority) return fail("mint authority still active (supply can be inflated)");
-      if (c.requireNoFreezeAuthority && info.freezeAuthority) return fail("freeze authority active (your tokens can be frozen)");
+      if (c.requireNoMintAuthority && info.mintAuthority) return fail("mint authority still active (supply can be inflated)", "mint authority active");
+      if (c.requireNoFreezeAuthority && info.freezeAuthority) return fail("freeze authority active (your tokens can be frozen)", "freeze authority active");
       if (c.rejectRiskyExtensions) {
         const bad = info.extensions.filter((e) => RISKY_EXT.includes(e));
-        if (bad.length) return fail(`risky token-2022 extensions: ${bad.join(", ")}`);
+        if (bad.length) return fail(`risky token-2022 extensions: ${bad.join(", ")}`, "risky token-2022 extension");
       }
-      let largest = null;
+      let largest = null, owners = null;
+      s0 = this.ms();
       try { largest = (await this.api.largest(snap.mint)).slice(0, 20); }
       catch (e) {
         // Some RPCs refuse this for tokens with huge numbers of holders; such tokens are widely held anyway.
-        if (!/too many accounts/i.test(e.message || "")) throw e;
+        if (!/too many accounts/i.test(e.message || "")) { rec("safety.holders", s0, false); e.safetyDetails = d; throw e; }
         d.top10Pct = "skipped (too many holders to list)";
       }
       if (largest) {
-        const owners = await this.api.owners(largest.map((a) => a[0]));
+        try { owners = await this.api.owners(largest.map((a) => a[0])); } catch (e) { rec("safety.holders", s0, false); e.safetyDetails = d; throw e; }
+      }
+      rec("safety.holders", s0, true);
+      if (largest) {
         const pools = new Set([snap.pair, ...(snap.pools || [])]);
         const excluded = new Set([...(c.knownPoolOwners || []), ...pools]);
         const holders = largest.filter(([a]) => !excluded.has(owners[a]) && !pools.has(a)).map((x) => x[1]).sort((a, b) => b - a);
@@ -1215,29 +1592,38 @@ const Engine = (() => {
           d.top10Estimated = true;
         }
         d.top10Pct = info.supply ? (100 * top10) / info.supply : 100;
-        if (d.top10Pct > c.maxTop10Pct) return fail(`top-10 holders own ${d.top10Pct.toFixed(1)}%`);
+        if (d.top10Pct > c.maxTop10Pct) return fail(`top-10 holders own ${d.top10Pct.toFixed(1)}%`, "top-10 holders share (%)", d.top10Pct, c.maxTop10Pct);
       }
       if (c.useRugcheck) {
+        s0 = this.ms();
         const rep = await this.api.rugcheck(snap.mint);
-        if (!rep) { if (c.rugcheckRequired) return fail("rugcheck unavailable"); d.rugcheck = "unavailable"; }
+        rec("safety.rugcheck", s0, rep !== null); // RugCheck answers null when it fails: a failed step
+        if (!rep) { if (c.rugcheckRequired) return fail("rugcheck unavailable", "RugCheck unavailable (required)"); d.rugcheck = "unavailable"; }
         else {
           const danger = (rep.risks || []).filter((r) => r.level === "danger").map((r) => r.name || "?");
           d.rugcheckScore = rep.score_normalised;
-          if (c.rejectRugcheckDanger && danger.length) return fail(`rugcheck danger: ${danger.join(", ")}`);
+          if (c.rejectRugcheckDanger && danger.length) return fail(`rugcheck danger: ${danger.join(", ")}`, "RugCheck danger flags (count)", danger.length, 0);
           if (c.maxRugcheckScore != null && rep.score_normalised != null && rep.score_normalised > c.maxRugcheckScore)
-            return fail(`rugcheck score ${rep.score_normalised}`);
+            return fail(`rugcheck score ${rep.score_normalised}`, "RugCheck score", num(rep.score_normalised), c.maxRugcheckScore);
         }
       }
       const lamports = Math.floor(tradeSol * LAMPORTS);
-      const bq = await this.api.quote(SOL_MINT, snap.mint, lamports, slippageBps);
+      const q0 = this.ms();
+      let bq;
+      try { bq = await this.api.quote(SOL_MINT, snap.mint, lamports, slippageBps); }
+      catch (e) { const ms = this.ms() - q0; d.lat["safety.quotes"] = ms; this.timing("safety.quotes", ms, false); e.safetyDetails = d; throw e; }
+      const lapQ = (ok) => { const ms = this.ms() - q0; d.lat["safety.quotes"] = ms; this.timing("safety.quotes", ms, ok); };
       d.quoteOut = num(bq.outAmount); // reference for the live price-drift check
+      // A1: the price the safety check was quoted, in SOL per token, and when
+      if (d.quoteOut > 0 && isNum(d.decimals)) { d.quotePrice = (lamports / LAMPORTS) / (d.quoteOut / 10 ** d.decimals); d.quoteAt = this.clock(); }
       d.impactPct = Math.abs(num(bq.priceImpactPct)) * 100;
-      if (d.impactPct > c.maxPriceImpactPct) return fail(`buy price impact ${d.impactPct.toFixed(2)}% too high`);
+      if (d.impactPct > c.maxPriceImpactPct) { lapQ(true); return fail(`buy price impact ${d.impactPct.toFixed(2)}% too high`, "buy price impact (%)", d.impactPct, c.maxPriceImpactPct); }
       let sq;
       try { sq = await this.api.quote(snap.mint, SOL_MINT, num(bq.outAmount), slippageBps); }
-      catch (e) { return fail(`no sell route (possible honeypot)`); }
+      catch (e) { lapQ(false); return fail(`no sell route (possible honeypot)`, "no sell route (possible honeypot)"); }
+      lapQ(true);
       d.roundtripLossPct = 100 * (1 - num(sq.outAmount) / lamports);
-      if (d.roundtripLossPct > c.maxRoundtripLossPct) return fail(`round-trip loss ${d.roundtripLossPct.toFixed(1)}% (tax or thin liquidity)`);
+      if (d.roundtripLossPct > c.maxRoundtripLossPct) return fail(`round-trip loss ${d.roundtripLossPct.toFixed(1)}% (tax or thin liquidity)`, "round-trip loss (%)", d.roundtripLossPct, c.maxRoundtripLossPct);
       return { ok: true, reasons: [], details: d };
     }
 
@@ -1247,18 +1633,22 @@ const Engine = (() => {
       const spend = sol - p.feePerSwapSol - (p.tokenRentSol || 0);
       if (spend <= 0) return { ok: false, error: "trade smaller than fee" };
       let tokens = null;
+      const t0 = this.ms();
       try { tokens = num((await this.api.quote(SOL_MINT, snap.mint, Math.floor(spend * LAMPORTS), p.slippageBps)).outAmount); }
-      catch (e) { return { ok: false, error: `no buy quote (${e.message || e})` }; }
+      catch (e) { this.timing("paper.quote", this.ms() - t0, false); this.buyStepFails = (this.buyStepFails || 0) + 1; return { ok: false, error: `no buy quote (${e.message || e})` }; }
+      this.timing("paper.quote", this.ms() - t0);
       if (!(tokens > 0)) return { ok: false, error: "zero tokens" };
       const qty = tokens / 10 ** decimals;
-      return { ok: true, sol, tokens, price: sol / qty, marketPrice: spend / qty };
+      return { ok: true, sol, tokens, price: sol / qty, marketPrice: spend / qty, quotePrice: spend / qty, quoteAt: this.clock() };
     }
     async paperSell(pos, snap) {
       const p = this.state.settings.paper;
       // Paper sells only at a real Jupiter quote. If no route exists, the sale fails, exactly as it would live.
       let got = null;
-      try { got = num((await this.api.quote(pos.mint, SOL_MINT, pos.tokens, p.slippageBps)).outAmount) / LAMPORTS; }
+      const t0 = this.ms();
+      try { got = num((await this.api.quote(pos.mint, SOL_MINT, pos.tokens, p.slippageBps)).outAmount) / LAMPORTS; this.timing("paper.quote", this.ms() - t0); }
       catch (e) {
+        this.timing("paper.quote", this.ms() - t0, false);
         const msg = (e && e.message) || String(e);
         // Jupiter answered "no route" (400/404, or a reply with no amount): the token can't be sold right now.
         // Anything else (timeout, rate limit, 5xx, no connection) is Jupiter being down: just retry, no write-off clock.
@@ -1267,8 +1657,9 @@ const Engine = (() => {
         return { ok: false, error: `sell quote unavailable (${msg})` };
       }
       if (!(got > 0)) return { ok: false, noRoute: true, error: "no sell route (Jupiter quoted nothing for it)" };
-      const net = Math.max(got - p.feePerSwapSol, 0);
-      return { ok: true, sol: net, tokens: pos.tokens, price: net / (pos.tokens / 10 ** pos.decimals) };
+      const net = Math.max(got - p.feePerSwapSol, 0), qty = pos.tokens / 10 ** pos.decimals;
+      // paper sells at the quote: its "fill" is the quote price (the fee is counted in friction, not slippage)
+      return { ok: true, sol: net, tokens: pos.tokens, price: net / qty, quotePrice: got / qty, fillPrice: got / qty, quoteAt: this.clock() };
     }
 
     // live execution (wallet approves every transaction) -------------
@@ -1276,30 +1667,43 @@ const Engine = (() => {
       const L = this.state.settings.live;
       const { provider, web3, pubkey } = this.wallet;
       let preSol, preTok;
+      const tRead = this.ms();
       try { preSol = await this.api.solBalance(pubkey); preTok = await this.api.tokenBalance(pubkey, tokenMint); }
-      catch (e) { return { ok: false, error: `not sent: couldn't read wallet first (${e.message || e})` }; }
-      let sig, minOut = 0;
+      catch (e) { this.timing("live.quoteToPrompt", this.ms() - tRead, false); return { ok: false, error: `not sent: couldn't read wallet first (${e.message || e})` }; }
+      let sig, minOut = 0, qOut = 0, quoteAt = 0;
+      const lat = {}; let tQuote = this.ms(), tPrompt = 0, prompted = false;
+      // stopped before the wallet prompt (price moved, live turned off, quote/build failed): a failed quote→prompt sample
+      const abandon = (r) => { lat["live.quoteToPrompt"] = this.ms() - tQuote; this.timing("live.quoteToPrompt", lat["live.quoteToPrompt"], false); r.lat = lat; return r; };
       try {
         const q = await this.api.quote(inputMint, outputMint, amountRaw, L.slippageBps);
+        qOut = num(q.outAmount); quoteAt = this.clock();
         // the least this swap can return (Jupiter enforces it on-chain); used to spot a wrong balance reading afterwards
         minOut = num(q.otherAmountThreshold) || num(q.outAmount) * (1 - L.slippageBps / 10000);
         if (opts.refOutRaw > 0) {
           const worse = 100 * (1 - num(q.outAmount) / opts.refOutRaw);
-          if (worse > num(L.maxEntryDriftPct, 5)) return { ok: false, error: `not sent: price moved ${worse.toFixed(1)}% against you since the safety check` };
+          if (worse > num(L.maxEntryDriftPct, 5)) return abandon({ ok: false, error: `not sent: price moved ${worse.toFixed(1)}% against you since the safety check`,
+            drift: { value: worse, threshold: num(L.maxEntryDriftPct, 5) } });
         }
         const b64 = await this.api.swapTx(q, pubkey, L.priorityFeeMaxLamports);
         const tx = web3.VersionedTransaction.deserialize(b64ToBytes(b64));
-        if (opts.authorise) { const why = opts.authorise(); if (why) return { ok: false, error: `not sent: ${why}` }; }
+        if (opts.authorise) { const why = opts.authorise(); if (why) return abandon({ ok: false, error: `not sent: ${why}`, authority: why }); }
         if (opts.beforeSend) opts.beforeSend(); // saved before the wallet prompt (throws if it can't be), so a reload can't lose the trade
+        tPrompt = this.ms(); prompted = true; lat["live.quoteToPrompt"] = tPrompt - tQuote; this.timing("live.quoteToPrompt", lat["live.quoteToPrompt"]);
         const res = await provider.signAndSendTransaction(tx);
+        // includes the time YOU took to approve in Phantom, not just the network
+        lat["live.approval"] = this.ms() - tPrompt; this.timing("live.approval", lat["live.approval"]);
         sig = (res && res.signature) || res;
         if (typeof sig !== "string") sig = String(sig);
       } catch (e) {
         const msg = (e && e.message) || String(e);
-        if ((e && e.code === 4001) || /reject|declin|cancel/i.test(msg)) return { ok: false, declined: true, error: "declined in wallet" };
-        return { ok: false, error: `not sent: ${msg}` };
+        if (prompted) { lat["live.approval"] = this.ms() - tPrompt; this.timing("live.approval", lat["live.approval"], false); } // declined or wallet error
+        else { lat["live.quoteToPrompt"] = this.ms() - tQuote; this.timing("live.quoteToPrompt", lat["live.quoteToPrompt"], false); }
+        if ((e && e.code === 4001) || /reject|declin|cancel/i.test(msg)) return { ok: false, declined: true, error: "declined in wallet", lat };
+        return { ok: false, error: `not sent: ${msg}`, lat };
       }
+      const tSent = this.ms();
       const conf = await this.api.waitConfirm(sig, L.confirmTimeoutSeconds, this.sleep);
+      lat["live.confirm"] = this.ms() - tSent; this.timing("live.confirm", lat["live.confirm"], !!conf.confirmed);
       // The transaction may have landed: never let a failed balance read hide that. Retry, then flag it.
       let postSol = null, postTok = null;
       for (let i = 0; i < 5 && postTok === null; i++) {
@@ -1313,12 +1717,12 @@ const Engine = (() => {
         else if (conf.err === "timeout") return { ok: false, sig, uncertain: true, error: "confirmation timeout" };
         else return { ok: false, sig, error: `transaction failed: ${conf.err}`, feeSol: Math.max(0, (preSol - postSol) / LAMPORTS) };
       }
-      this.liveBalance = postSol / LAMPORTS;
+      this.setLiveBalance(postSol / LAMPORTS);
       const exactDelta = await this.api.txSolDelta(sig, pubkey);
       const solDelta = exactDelta !== null ? exactDelta : (postSol - preSol) / LAMPORTS;
       const sol = isBuy ? Math.max(0, -solDelta) : solDelta;
       const tokens = isBuy ? Math.max(0, tokDelta) : Math.max(0, -tokDelta);
-      return { ok: true, sig, sol, tokens, minOut };
+      return { ok: true, sig, sol, tokens, minOut, qIn: Number(amountRaw), qOut, quoteAt, fillAt: this.clock(), lat };
     }
     async liveBuy(snap, sol, decimals, opts) {
       const f = await this.liveSwap(SOL_MINT, snap.mint, Math.floor(sol * LAMPORTS), snap.mint, true, opts);
@@ -1331,7 +1735,9 @@ const Engine = (() => {
       if (f.ok) {
         const qty = f.tokens / 10 ** decimals;
         f.price = f.sol / qty;
-        f.marketPrice = sol / qty;
+        f.marketPrice = sol / qty; // what the swap itself paid per token (fees and rent are friction, not slippage)
+        f.quotePrice = f.qOut > 0 ? (f.qIn / LAMPORTS) / (f.qOut / 10 ** decimals) : null;
+        f.fillPrice = f.marketPrice;
       }
       return f;
     }
@@ -1351,10 +1757,16 @@ const Engine = (() => {
       const minSol = num(f.minOut) / LAMPORTS;
       if (f.ok && minSol > 0.005 && f.sol < minSol * 0.5)
         return Object.assign(f, { ok: false, uncertain: true, error: `measured proceeds ${f.sol.toFixed(4)} SOL are far below the quoted minimum ${minSol.toFixed(4)} SOL` });
-      if (f.ok) f.price = Math.max(0, f.sol) / (f.tokens / 10 ** pos.decimals);
+      if (f.ok) {
+        const qty = f.tokens / 10 ** pos.decimals;
+        f.price = Math.max(0, f.sol) / qty;
+        f.fillPrice = f.price;
+        f.quotePrice = f.qOut > 0 ? (f.qOut / LAMPORTS) / (sellAmt / 10 ** pos.decimals) : null;
+      }
       return f;
     }
     liveReady() { return !!(this.liveArmed && this.wallet); }
+    setLiveBalance(sol) { this.liveBalance = sol; this.liveBalanceAt = this.clock(); }
 
     // wallet ------------------------------------------------------------
     async connectWallet(provider, web3) {
@@ -1365,7 +1777,7 @@ const Engine = (() => {
       const bal = await this.api.solBalance(pubkey); // only count as connected once the wallet can be read
       if (this.wallet && this.wallet.pubkey !== pubkey && this.liveArmed) this.disarmLive("a different wallet account was connected");
       this.wallet = { provider, web3, pubkey };
-      this.liveBalance = bal / LAMPORTS;
+      this.setLiveBalance(bal / LAMPORTS);
       if (!provider.__memebotWatched && typeof provider.on === "function") {
         provider.__memebotWatched = true;
         const lost = (why) => {
@@ -1377,7 +1789,7 @@ const Engine = (() => {
         provider.on("accountChanged", (next) => { if (!next || next.toString() !== (this.wallet && this.wallet.pubkey)) lost("account changed in Phantom"); });
         provider.on("disconnect", () => lost("disconnected"));
       }
-      this.log("info", `Wallet connected: ${this.wallet.pubkey}`);
+      this.log("info", `Wallet connected: ${this.wallet.pubkey.slice(0, 4)}…${this.wallet.pubkey.slice(-4)}`);
       this.save();
       return this.wallet.pubkey;
     }
@@ -1408,12 +1820,15 @@ const Engine = (() => {
             const held = await this.api.tokenBalance(this.wallet.pubkey, pos.mint);
             const others = this.open("live").filter((p) => p.mint === pos.mint && p.id !== pos.id);
             pos.tokens = Math.max(0, held - others.reduce((a, p) => a + p.tokens, 0));
+            if (!wasSell) pos.origTokens = pos.tokens; // the amount actually bought, as the wallet shows it
             if (!wasSell && pos.tokens > 0) {
               // actual fill from the wallet: cost basis and the market price that stops/targets measure from
               pos.entryPrice = pos.entryMarketPrice = pos.peak = pos.size / (pos.tokens / 10 ** pos.decimals);
             }
             if (others.length) { // keep one record per token
-              others[0].tokens += pos.tokens; others[0].size += pos.size; others[0].realized = (others[0].realized || 0) + (pos.realized || 0);
+              others[0].tokens += pos.tokens; others[0].size += pos.size;
+              if (isNum(others[0].origTokens)) others[0].origTokens += pos.tokens; // unknown stays unknown, never a partial amount
+              others[0].realized = (others[0].realized || 0) + (pos.realized || 0);
               this.state.positions = this.state.positions.filter((p) => p.id !== pos.id);
             } else if (!pos.tokens) this.state.positions = this.state.positions.filter((p) => p.id !== pos.id);
           } catch (e) { this.log("warn", `Couldn't read the wallet for ${pos.symbol}: ${e.message || e}; check it again`); pos.status = "unknown"; if (wasSell) pos.sellAttempted = true; this.save(); return; }
@@ -1527,6 +1942,7 @@ const Engine = (() => {
           // DexScreener stopped listing it (rug, delisting, outage): after a few checks, sell via Jupiter's quote
           pos.missing = (pos.missing || 0) + 1;
           if (pos.missing >= num(s.safety.vanishedSellAfterChecks, 3)) {
+            delete pos.exitTrig; // no price to measure this exit from
             const why = `token data disappeared for ${pos.missing} checks`;
             if (pos.mode === "live") {
               if (!(this.declinedSells[pos.id] && now < this.declinedSells[pos.id]) &&
@@ -1546,7 +1962,7 @@ const Engine = (() => {
         const snap = qp ? { ...snap0, price: qp } : snap0;
         pos.priceSource = qp ? "sell quote" : "DexScreener";
         pos.peak = Math.max(pos.peak, snap.price);
-        pos.lastPrice = snap.price;
+        pos.lastPrice = snap.price; pos.lastPriceAt = now;
         const p = this.params(pos.strategy);
         if (!p) continue;
         const delay = num(s.paper.exitDelaySeconds);
@@ -1568,6 +1984,8 @@ const Engine = (() => {
           why = `partial take profit (+${chg.toFixed(1)}%)`; partial = true;
         } else why = checkExit(pos, snap, p, now);
         if (!why && pos.mode === "paper") this.routeBack(pos); // exit no longer wanted: a later failure starts a fresh clock
+        if (!why && this.liveBusyKey !== `sell:${pos.id}`) delete pos.exitTrig; // (never while its own sale is in flight)
+        else if (!pos.exitTrig) pos.exitTrig = { price: snap.price, at: now }; // A1: exit slippage is measured from here
         if (why) {
           if (pos.mode === "live") {
             if (this.declinedSells[pos.id] && now < this.declinedSells[pos.id]) continue;
@@ -1584,9 +2002,10 @@ const Engine = (() => {
       // Runs even while a slow market scan is in progress: only another exit check can hold it up.
       if (this.posBusy || !this.lastSnaps || !this.open().length) return null;
       const st = { sells: 0 };
+      const f0 = this.ms(); let fok = true;
       try { await this.managePositions(this.lastSnaps, this.clock(), st, false); }
-      catch (e) { this.log("warn", `Position check failed: ${e.message || e}`); }
-      finally { if (st.sells) this.save(); else this.onChange(); }
+      catch (e) { fok = false; this.log("warn", `Position check failed: ${e.message || e}`); }
+      finally { this.timing("positions.fast", this.ms() - f0, fok); if (st.sells) this.save(); else this.onChange(); }
       return st;
     }
     // Services failing right now (3+ failures in a row), for the outage banner.
@@ -1609,7 +2028,10 @@ const Engine = (() => {
         const why = `${d.why}; bought after a ${drop.toFixed(1)}% dip`;
         const wantsLive = this.liveReady() && name === s.live.strategy;
         if (!d.paperDone && s.paper.enabled) { await this.tryBuy("paper", name, snap, why, st, p); d.paperDone = true; }
-        if (wantsLive && this.liveBusy) continue; // wallet busy: keep the signal and try live next scan
+        if (wantsLive && this.liveBusy) { // wallet busy: keep the signal and try live next scan
+          this.recordRejection({ snap, strategy: name, account: "live", stage: "wallet", rule: "wallet busy with another prompt" });
+          continue;
+        }
         if (wantsLive) await this.tryBuy("live", name, snap, why, st, p);
         delete this.dips[key];
       }
@@ -1640,6 +2062,11 @@ const Engine = (() => {
       const started = Date.now();
       this.tickBusy = true;
       const st = { candidates: 0, signals: 0, buys: 0, sells: 0, rejected: 0 };
+      const t0 = this.ms();
+      let tLap = t0;
+      this.tickSlowSafety = 0;
+      let tickFailed = false;
+      const lap = (stage) => { const n = this.ms(); this.timing(stage, n - tLap); tLap = n; };
       try {
         const s = this.state.settings, now = this.clock();
         const held = this.open().map((p) => p.mint);
@@ -1667,16 +2094,21 @@ const Engine = (() => {
           }
         }
         const dipMints = Object.keys(this.dips || {}).map((k) => k.split("|")[1]);
+        lap("scan");
         const snaps = await this.api.snapshots([...(s.watchlist || []), ...established, ...feed, ...held, ...dipMints], solUsd);
+        { const n = this.ms(); this.timing("snapshots", n - tLap, !(snaps.failed && snaps.failed.size)); tLap = n; }
         if (!this.gbpAt || now - this.gbpAt > 600) {
           this.gbpAt = now;
-          try { this.solGbp = await this.api.solGbp(); } catch { /* keep last value */ }
+          try { this.solGbp = await this.api.solGbp(); this.gbpOkAt = now; } catch { /* keep last value */ }
         }
         st.established = established.length;
         st.candidates = Object.keys(snaps).length;
         this.lastSnaps = snaps;
+        tLap = this.ms(); // (the £ price fetch above isn't part of any step)
 
         await this.managePositions(snaps, now, st, true);
+        lap("positions");
+        const failsBefore = this.buyStepFails || 0; // dips and buys: failed if any check inside them failed
         await this.processDips(snaps, now, st, active);
 
         if (!this.state.kill) {
@@ -1690,7 +2122,12 @@ const Engine = (() => {
               const why = STRATEGIES[this.kind(name)](snap, p, now);
               if (!why) continue;
               st.signals++;
-              if (p.moodFilter && this.mood && this.mood.h1 <= -num(p.maxSolDropH1Pct, 3)) { st.moodSkips = (st.moodSkips || 0) + 1; continue; }
+              if (p.moodFilter && this.mood && this.mood.h1 <= -num(p.maxSolDropH1Pct, 3)) {
+                st.moodSkips = (st.moodSkips || 0) + 1;
+                if (s.paper.enabled) this.recordRejection({ snap, strategy: name, account: `paper:${name}`, stage: "regime", rule: "SOL 1-hour change (%), mood filter", value: this.mood.h1, threshold: -num(p.maxSolDropH1Pct, 3) });
+                if (this.liveReady() && name === s.live.strategy) this.recordRejection({ snap, strategy: name, account: "live", stage: "regime", rule: "SOL 1-hour change (%), mood filter", value: this.mood.h1, threshold: -num(p.maxSolDropH1Pct, 3) });
+                continue;
+              }
               if (p.waitDip) {
                 const key = name + "|" + snap.mint;
                 this.dips = this.dips || {};
@@ -1698,22 +2135,40 @@ const Engine = (() => {
                   this.dips[key] = { price: snap.price, at: now, why };
                 continue;
               }
+              if (s.paper.enabled && !(checks < s.maxSafetyChecksPerTick && (checksByStrat[name] || 0) < perStratCap)) {
+                const all = checks >= s.maxSafetyChecksPerTick;
+                this.recordRejection({ snap, strategy: name, account: `paper:${name}`, stage: "budget",
+                  rule: all ? "safety checks for this scan used up (all strategies)" : "this strategy's share of safety checks used up",
+                  value: all ? checks : checksByStrat[name] || 0, threshold: all ? s.maxSafetyChecksPerTick : perStratCap });
+              }
               if (s.paper.enabled && checks < s.maxSafetyChecksPerTick && (checksByStrat[name] || 0) < perStratCap) {
                 const r = await this.tryBuy("paper", name, snap, why, st, p);
                 if (r === "checked") { checks++; checksByStrat[name] = (checksByStrat[name] || 0) + 1; }
+                st.checksByStrat = checksByStrat;
               }
               if (this.liveReady() && name === s.live.strategy && !this.liveBusy) {
                 await this.tryBuy("live", name, snap, why, st, p);
+              } else if (this.liveReady() && name === s.live.strategy && this.liveBusy) {
+                this.recordRejection({ snap, strategy: name, account: "live", stage: "wallet", rule: "wallet busy with another prompt" });
               }
             }
           }
+          { const n = this.ms(); this.timing("buys", n - tLap, (this.buyStepFails || 0) === failsBefore); tLap = n; }
         }
         st.dipsWaiting = Object.keys(this.dips || {}).length;
         st.outages = this.outages();
-        this.lastTick = { at: now, ...st };
+        // A4: slow-stage warnings (at most one per scan), and safety checks per strategy (budget fairness)
+        const total = this.ms() - t0;
+        const D = s.diagnostics || {}, slowSafety = this.tickSlowSafety || 0;
+        if (total > num(D.scanBudgetSec, 30) * 1000) this.log("warn", `Slow scan: ${(total / 1000).toFixed(1)} s (budget ${num(D.scanBudgetSec, 30)} s). See Settings › Diagnostics.`);
+        else if (slowSafety > num(D.safetyBudgetSec, 10) * 1000) this.log("warn", `Slow safety check: ${(slowSafety / 1000).toFixed(1)} s (budget ${num(D.safetyBudgetSec, 10)} s). See Settings › Diagnostics.`);
+        st.checksByStrat = st.checksByStrat || {};
+        this.lastTick = { at: now, ms: Math.round(total), ...st };
       } catch (e) {
+        tickFailed = true;
         this.log("warn", `Tick failed: ${e.message || e}`);
       } finally {
+        this.timing("tick", this.ms() - t0, !tickFailed); // whole scan, recorded even when it fails
         this.tickBusy = false;
         this.save();
       }
@@ -1743,26 +2198,36 @@ const Engine = (() => {
     async tryBuy(mode, strategy, snap, why, st, p) {
       const s = this.state.settings;
       p = p || this.params(strategy);
+      const signal = { price: snap.price, at: this.clock() }; // A1: the price when the strategy fired
       let account, limits, available, slip;
+      const refuse = (stage, x) => this.recordRejection({ snap, strategy, account, stage, rule: x.rule, value: x.value, threshold: x.threshold });
       if (mode === "paper") {
         account = `paper:${strategy}`; limits = this.paperLimits(); available = this.account(account).cash; slip = s.paper.slippageBps;
       } else {
-        if (this.declinedBuys[snap.mint] && this.clock() < this.declinedBuys[snap.mint]) return "skip";
-        account = "live"; limits = s.live.risk; slip = s.live.slippageBps;
-        try { available = (await this.api.solBalance(this.wallet.pubkey)) / LAMPORTS; this.liveBalance = available; }
-        catch { return "skip"; }
+        account = "live";
+        if (this.declinedBuys[snap.mint] && this.clock() < this.declinedBuys[snap.mint]) {
+          refuse("cooldown", { rule: "paused after a declined or failed wallet prompt (minutes left)", value: (this.declinedBuys[snap.mint] - this.clock()) / 60 });
+          return "skip";
+        }
+        limits = s.live.risk; slip = s.live.slippageBps;
+        try { available = (await this.api.solBalance(this.wallet.pubkey)) / LAMPORTS; this.setLiveBalance(available); }
+        catch { refuse("risk-limit", { rule: "wallet balance unreadable" }); return "skip"; }
       }
       const dec = this.canOpen(account, limits, snap.mint, available);
-      if (!dec.ok) return "skip";
+      if (!dec.ok) { refuse(dec.stage || "risk-limit", dec); return "skip"; }
       const safe = await this.safety(snap, dec.size, slip, mode === "live"); // live buys never use a cached verdict
       if (!safe.ok) {
         st.rejected++;
         if (safe.fresh) this.log(safe.error ? "warn" : "reject", `${snap.symbol} [${this.label(strategy)}]: ${safe.reasons.join("; ")}`);
+        refuse("safety", { rule: safe.rule || safe.reasons[0], value: safe.value, threshold: safe.threshold });
         return safe.fresh ? "checked" : "cached";
       }
+      const tOrg = this.ms();
       const org = await this.organic(snap.mint);
+      const orgMs = this.ms() - tOrg;
       if (num(p.minOrganicScore) > 0 && org && org.score !== null && org.score < p.minOrganicScore) {
         st.rejected++;
+        refuse("score", { rule: "organic (real-volume) score (0–100)", value: org.score, threshold: p.minOrganicScore });
         this.rejLog = this.rejLog || {};
         const key = strategy + snap.mint;
         if (!this.rejLog[key] || this.clock() - this.rejLog[key] > 600) {
@@ -1772,14 +2237,22 @@ const Engine = (() => {
         return safe.fresh ? "checked" : "cached";
       }
       const features = this.features(snap, safe.details, org);
+      // A1/A4 records for the position: prices along the way, and how long each stage took (fresh checks only)
+      const d = safe.details || {};
+      const slipRec = { signal: signal.price, signalAt: signal.at, safetyQuote: d.quotePrice, safetyAt: d.quoteAt };
+      const latRec = { ...(safe.fresh && d.lat ? d.lat : {}) };
+      if (orgMs > 0) latRec.organic = orgMs;
       const stopNow = this.authority(mode); // the kill switch / pause / live-off may have been pressed during the checks
-      if (stopNow) { this.log("info", `${snap.symbol} [${this.label(strategy)}]: buy cancelled (${stopNow})`); return "skip"; }
+      if (stopNow) { this.log("info", `${snap.symbol} [${this.label(strategy)}]: buy cancelled (${stopNow})`); refuse("authority", { rule: stopNow }); return "skip"; }
       if (mode === "paper") {
         const f = await this.paperBuy(snap, dec.size, safe.details.decimals);
-        if (!f.ok) { this.log("warn", `Paper buy failed ${snap.symbol}: ${f.error}`); return "checked"; }
+        if (!f.ok) { this.log("warn", `Paper buy failed ${snap.symbol}: ${f.error}`); refuse("quote", { rule: "no buy quote from Jupiter" }); return "checked"; }
         const stopAfter = this.authority("paper"); // pressed while the quote was loading
-        if (stopAfter) { this.log("info", `${snap.symbol} [${this.label(strategy)}]: paper buy cancelled (${stopAfter})`); return "skip"; }
+        if (stopAfter) { this.log("info", `${snap.symbol} [${this.label(strategy)}]: paper buy cancelled (${stopAfter})`); refuse("authority", { rule: stopAfter }); return "skip"; }
         const np = this.addPosition({ account, mode, strategy, snap, fill: f, decimals: safe.details.decimals, why, features });
+        // paper's fill IS the quote: slippage here means quote vs signal, never a claim about real fills
+        np.slip = numObj({ ...slipRec, execQuote: f.quotePrice, execAt: f.quoteAt, fill: f.quotePrice, fillAt: f.quoteAt, paper: 1 }, SLIP_KEYS);
+        np.lat = { entry: numObj(latRec) || {}, exit: {} };
         this.account(account).cash -= f.sol;
         await this.watchDev(np, safe.details.supply);
         st.buys++;
@@ -1788,11 +2261,12 @@ const Engine = (() => {
       this.startLive(async () => {
         // Re-check everything at the moment of execution, with today's limits and the current balance.
         const stop = this.authority("live");
-        if (stop) { this.log("info", `LIVE buy ${snap.symbol} cancelled (${stop})`); return; }
+        if (stop) { this.log("info", `LIVE buy ${snap.symbol} cancelled (${stop})`); refuse("authority", { rule: stop }); return; }
         let bal;
-        try { bal = (await this.api.solBalance(this.wallet.pubkey)) / LAMPORTS; } catch { this.log("warn", `LIVE buy ${snap.symbol} cancelled: wallet unreadable`); return; }
+        try { bal = (await this.api.solBalance(this.wallet.pubkey)) / LAMPORTS; }
+        catch { this.log("warn", `LIVE buy ${snap.symbol} cancelled: wallet unreadable`); refuse("risk-limit", { rule: "wallet balance unreadable" }); return; }
         const dec2 = this.canOpen("live", this.state.settings.live.risk, snap.mint, bal);
-        if (!dec2.ok) { this.log("info", `LIVE buy ${snap.symbol} cancelled: ${dec2.reason}`); return; }
+        if (!dec2.ok) { this.log("info", `LIVE buy ${snap.symbol} cancelled: ${dec2.reason}`); refuse(dec2.stage || "risk-limit", dec2); return; }
         const size = Math.min(dec.size, dec2.size);
         let pending = null;
         const f = await this.liveBuy(snap, size, safe.details.decimals, {
@@ -1814,6 +2288,9 @@ const Engine = (() => {
             this.liveHalt = "a live buy could not be confirmed; check your wallet";
           } else {
             if (pending) this.state.positions = this.state.positions.filter((x) => x !== pending);
+            if (f.drift) refuse("drift", { rule: "price moved against you since the safety check (%)", value: f.drift.value, threshold: f.drift.threshold });
+            else if (f.authority) refuse("authority", { rule: f.authority });
+            else refuse("wallet", { rule: f.declined ? "you declined it in the wallet" : "not sent or failed on-chain" });
             this.liveFailed("buy", snap.mint, f, `buy ${snap.symbol}`);
           }
           return;
@@ -1821,8 +2298,10 @@ const Engine = (() => {
         this.liveOk("buy", snap.mint);
         const mp = f.marketPrice || f.price;
         let np = pending;
-        if (np) Object.assign(np, { status: "open", entryPrice: f.price, entryMarketPrice: mp, size: f.sol, tokens: f.tokens, peak: mp, entrySig: f.sig || null });
+        if (np) Object.assign(np, { status: "open", entryPrice: f.price, entryMarketPrice: mp, size: f.sol, tokens: f.tokens, origTokens: f.tokens, peak: mp, entrySig: f.sig || null });
         else np = this.addPosition({ account, mode, strategy, snap, fill: f, decimals: safe.details.decimals, why, features });
+        np.slip = numObj({ ...slipRec, execQuote: f.quotePrice, execAt: f.quoteAt, fill: f.fillPrice, fillAt: f.fillAt, paper: 0 }, SLIP_KEYS);
+        np.lat = { entry: numObj({ ...latRec, ...(f.lat || {}) }) || {}, exit: {} };
         this.onAlert("liveTrade", `BUY ${np.symbol}`);
         this.log("live", `LIVE BUY ${np.symbol} [${this.label(strategy)}] ${f.sol.toFixed(4)} SOL - ${why}`);
         await this.watchDev(np, safe.details.supply);
@@ -1854,7 +2333,7 @@ const Engine = (() => {
         openedAt: this.clock(), entryPrice: fill.price, entryMarketPrice: fill.marketPrice || fill.price,
         size: fill.sol, tokens: fill.tokens, decimals,
         entryLiq: snap.liquidityUsd, peak: fill.marketPrice || fill.price, lastPrice: snap.price, entrySig: fill.sig || null, why,
-        features: features || null, realized: 0,
+        features: features || null, realized: 0, origTokens: fill.tokens,
       };
       this.state.positions.push(pos);
       if (pos.status === "open" && mode === "paper") {
@@ -1905,6 +2384,18 @@ const Engine = (() => {
       };
     }
 
+    // A1: one record per sale (partial or full): trigger price → quote → fill, with times
+    recordExit(pos, f, tokens, partial, t0, snap) {
+      const tr = pos.exitTrig || (snap && snap.price > 0 ? { price: snap.price, at: this.clock() } : {});
+      const e = numObj({ trigger: tr.price, triggerAt: tr.at, quote: f.quotePrice, quoteAt: f.quoteAt || this.clock(),
+        fill: f.fillPrice, fillAt: f.fillAt || this.clock(), tokens, partial: partial ? 1 : 0, manual: tr.manual ? 1 : 0 }, EXIT_KEYS);
+      (pos.exits = pos.exits || []).push(e);
+      if (pos.exits.length > 6) pos.exits.splice(0, pos.exits.length - 6);
+      pos.lat = pos.lat || { entry: {}, exit: {} };
+      pos.lat.exit = numObj({ ...(pos.lat.exit || {}), ...(f.lat || {}), ...(pos.mode === "paper" && isNum(t0) ? { "paper.quote": this.ms() - t0 } : {}) }) || {};
+      delete pos.exitTrig;
+    }
+
     async partialSell(id, reason, snap, p) {
       const pos = this.state.positions.find((x) => x.id === id);
       if (!pos || pos.status !== "open" || pos.partialDone) return false;
@@ -1912,11 +2403,13 @@ const Engine = (() => {
       const pct = num(p.partialSellPct, 50);
       const amount = Math.floor((pos.tokens * pct) / 100);
       if (amount <= 0) return false;
+      const t0 = this.ms();
       const f = pos.mode === "live" ? await this.liveSell(pos, amount, this.liveSellOpts(pos, true))
         : await this.paperSell({ ...pos, tokens: amount }, snap || (this.lastSnaps || {})[pos.mint]);
       if (!f.ok) return this.sellFailed(pos, f, "partial sell");
       delete pos.sellPending; this.routeBack(pos);
       if (pos.mode === "live") this.liveOk("sell", pos.id);
+      this.recordExit(pos, f, pos.mode === "live" ? f.tokens : amount, true, t0, snap);
       pos.tokens = Math.max(0, pos.tokens - (pos.mode === "live" ? f.tokens : amount));
       pos.realized = (pos.realized || 0) + f.sol;
       pos.partialDone = true;
@@ -1930,10 +2423,12 @@ const Engine = (() => {
     async closePosition(id, reason, snap) {
       const pos = this.state.positions.find((p) => p.id === id);
       if (!pos || pos.status !== "open") return false;
+      const t0 = this.ms();
       const f = pos.mode === "live" ? await this.liveSell(pos, 0, this.liveSellOpts(pos, false))
         : await this.paperSell(pos, snap || (this.lastSnaps || {})[pos.mint]);
       if (!f.ok) return this.sellFailed(pos, f, "sell");
       delete pos.sellPending;
+      this.recordExit(pos, f, pos.mode === "live" ? f.tokens : pos.tokens, false, t0, snap);
       if (pos.mode === "live") this.liveOk("sell", pos.id);
       const proceeds = f.sol + (pos.realized || 0);
       Object.assign(pos, { status: "closed", closedAt: this.clock(), exitPrice: f.price, proceeds,
@@ -1949,6 +2444,7 @@ const Engine = (() => {
     manualClose(id) {
       const pos = this.state.positions.find((p) => p.id === id);
       if (!pos) return;
+      if (pos.status === "open") pos.exitTrig = { price: pos.lastPrice || pos.entryMarketPrice, at: this.clock(), manual: 1 }; // A1: your tap is the trigger
       if (pos.mode === "live") {
         if (!this.wallet) throw new Error("Connect your wallet to sell a live position.");
         if (!this.startLive(() => this.closePosition(id, "manual sell"), `SELL ${pos.symbol}`, `sell:${id}`))
@@ -2009,15 +2505,310 @@ const Engine = (() => {
         const above = withVal.filter((p) => p.features[key] >= cut), below = withVal.filter((p) => p.features[key] < cut);
         if (above.length < 3 || below.length < 3) continue;
         const a = group(above), b = group(below);
-        rows.push({ key, label, unit, cut, above: a, below: b, spread: Math.abs(a.avgRet - b.avgRet) });
+        // Hold-out (T3): find the split on the OLDER half only, then test it on the NEWER half.
+        // "held" needs the newer half to agree in direction, by at least 2 points, AND clearly (one-sided z ≥ 1.645, about 95%),
+        // with at least 10 trades on each side in each half, so random noise rarely earns the badge.
+        // "reversed" = the newer half points the other way by 2+ points. Anything else is "unclear".
+        let holdout = null;
+        const byTime = withVal.slice().sort((x, y) => x.openedAt - y.openedAt), h = Math.floor(byTime.length / 2);
+        if (h >= 20) {
+          const first = byTime.slice(0, h), second = byTime.slice(h);
+          const v1 = first.map((p) => p.features[key]).sort((x, y) => x - y), c1 = v1[Math.floor(v1.length / 2)];
+          const parts = (arr) => ({ hi: arr.filter((p) => p.features[key] >= c1).map(ret), lo: arr.filter((p) => p.features[key] < c1).map(ret) });
+          const F = parts(first), S2 = parts(second);
+          const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+          const vr = (a) => { const m = mean(a); return a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1); };
+          const small = [F.hi, F.lo, S2.hi, S2.lo].some((g) => g.length < 10);
+          if (small) holdout = { cut: c1, n1: first.length, n2: second.length, verdict: null, held: false,
+            reason: [F.hi, F.lo].some((g) => g.length < 10) ? "values too similar to split"
+              : Math.min(S2.hi.length, S2.lo.length) < second.length / 4 ? "newer trades mostly on one side of the split (values have shifted)" : "needs more trades" };
+          else {
+            const inD = mean(F.hi) - mean(F.lo), outD = mean(S2.hi) - mean(S2.lo);
+            const se = Math.sqrt(vr(S2.hi) / S2.hi.length + vr(S2.lo) / S2.lo.length);
+            const z = se > 0 ? (Math.sign(inD) * outD) / se : (Math.sign(inD) * outD > 0 ? Infinity : 0);
+            const verdict = Math.abs(inD) >= 2 && inD * outD > 0 && Math.abs(outD) >= 2 && z >= 1.645 ? "held"
+              : inD * outD < 0 && Math.abs(outD) >= 2 ? "reversed" : "unclear";
+            holdout = { cut: c1, n1: first.length, n2: second.length, inDiff: inD, outDiff: outD, z, verdict, held: verdict === "held",
+              groups: { inHi: F.hi.length, inLo: F.lo.length, outHi: S2.hi.length, outLo: S2.lo.length } };
+          }
+        }
+        rows.push({ key, label, unit, cut, above: a, below: b, spread: Math.abs(a.avgRet - b.avgRet), holdout });
       }
-      rows.sort((x, y) => y.spread - x.spread);
+      // held up first; unclear or untested next; reversed last
+      const rank = (r) => (r.holdout && r.holdout.verdict === "held" ? 0 : r.holdout && r.holdout.verdict === "reversed" ? 2 : 1);
+      rows.sort((x, y) => rank(x) - rank(y) || y.spread - x.spread);
       return { n: trades.length, overall: group(trades), rows };
+    }
+
+    // ------------------------------------------------------------ T1: judging test copies fairly
+    // How much a sample can tell you. Thresholds from the build spec: <30 noise, 30–99 indicative, 100+ worth considering for live.
+    sampleLevel(n) {
+      return n < 30 ? { level: "noise", text: "noise, keep collecting", short: "noise <30" } : n < 100 ? { level: "indicative", text: "indicative only", short: "indicative" }
+        : { level: "enough", text: "enough to consider for live", short: "100+" };
+    }
+    // A test copy against its base over the SAME period, and on the SAME tokens where both traded.
+    compare(name) {
+      const v = this.state.settings.strategies[name];
+      if (!v || !v.base) return null;
+      const ret = (p) => (p.size ? (100 * p.pnl) / p.size : 0);
+      let A = this.closed(`paper:${name}`), B = this.closed(`paper:${v.base}`);
+      const SA = this.stats(`paper:${name}`), SB = this.stats(`paper:${v.base}`); // all trades, including summarised ones
+      // the overlap starts when both were running (first trade ever, summarised or not), less the 30-minute pairing window
+      const since = isFinite(SA.firstOpen) && isFinite(SB.firstOpen) ? Math.max(SA.firstOpen, SB.firstOpen) - 1800 : null;
+      if (since !== null) { A = A.filter((p) => p.openedAt >= since); B = B.filter((p) => p.openedAt >= since); }
+      // pair trades on the same token opened within 30 minutes of each other
+      const used = new Set(), pairs = [];
+      for (const a of A.slice().sort((x, y) => x.openedAt - y.openedAt)) {
+        const b = B.find((x) => !used.has(x.id) && x.mint === a.mint && Math.abs(x.openedAt - a.openedAt) <= 1800);
+        if (b) { used.add(b.id); pairs.push(ret(a) - ret(b)); }
+      }
+      const mean = (arr) => (arr.length ? arr.reduce((x, y) => x + y, 0) / arr.length : null);
+      const expA = mean(A.map(ret)), expB = mean(B.map(ret));
+      let ci = null;
+      if (pairs.length >= 10) { // approximate: the same token's outcomes are correlated
+        let seed = 777; const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+        const means = [];
+        for (let b = 0; b < 1000; b++) { let sum = 0; for (let i = 0; i < pairs.length; i++) sum += pairs[(rnd() * pairs.length) | 0]; means.push(sum / pairs.length); }
+        ci = { lo: quantile(means, 0.05), hi: quantile(means, 0.95) };
+      }
+      const meta = (this.state.noteMeta || {})[name] || null;
+      return { name, base: v.base, notes: typeof v.notes === "string" ? v.notes : "", notesMeta: meta, since, nA: A.length, nB: B.length,
+        allA: SA.closed, allB: SB.closed, archA: SA.closed - SA.keptN, archB: SB.closed - SB.keptN,
+        outA: SA.closed - A.length, outB: SB.closed - B.length, // not in the same-period comparison: summarised, or before both were running
+        expAllA: SA.closed ? SA.expectancyPct : null, expAllB: SB.closed ? SB.expectancyPct : null,
+        both: pairs.length, onlyA: A.length - pairs.length, onlyB: B.length - used.size, expA, expB,
+        diff: expA !== null && expB !== null ? expA - expB : null, paired: pairs.length ? { n: pairs.length, mean: mean(pairs), ci } : null,
+        // sample size counts every trade, including summarised ones; the same-period/same-token detail uses kept trades
+        levelA: this.sampleLevel(SA.closed), levelB: this.sampleLevel(SB.closed),
+        // verdict: plenty of trades AND plenty on the same tokens; a big sample on different tokens can't settle it
+        verdict: Math.min(SA.closed, SB.closed) < 30 ? "early" : Math.min(SA.closed, SB.closed) < 100 ? "indicative" : pairs.length < 30 ? "fewPairs" : "judge" };
+    }
+    // Live promotion checklist for the strategy picked for live: facts only, the decision stays yours.
+    promotion() {
+      const s = this.state.settings, name = s.live.strategy, acct = `paper:${name}`, st = this.stats(acct), lv = this.stats("live");
+      const items = [];
+      items.push({ key: "trades", ok: st.closed >= 100, text: `At least 100 closed paper trades (${st.closed} so far)` });
+      const gap = lv.slip.friction.n >= 20 && st.slip.friction.n ? lv.slip.friction.median - st.slip.friction.median : null;
+      const losing = st.closed > 0 && st.expectancyPct <= 0;
+      items.push({ key: "expectancy", ok: losing ? false : gap === null ? null : st.expectancyPct - gap > 0,
+        text: losing ? `Paper average ${st.expectancyPct.toFixed(1)}% per trade: not above zero even before live costs`
+          : gap === null ? `Paper average ${st.expectancyPct >= 0 ? "+" : ""}${st.expectancyPct.toFixed(1)}% per trade; the extra cost of live can't be measured until 20 live trades`
+          : `Paper average ${st.expectancyPct.toFixed(1)}% per trade minus the measured live extra cost ${gap.toFixed(1)} points = ${(st.expectancyPct - gap).toFixed(1)}%` });
+      // worst paper day, scaled to the live trade size
+      const days = { ...((this.state.archive || {})[acct] || {}).days };
+      for (const p of this.closed(acct)) { const k = dayKey(p.closedAt); days[k] = (days[k] || 0) + p.pnl; }
+      const worstDay = Math.min(0, ...Object.values(days));
+      const scale = s.live.risk.maxSolPerTrade / Math.max(1e-9, this.paperLimits().maxSolPerTrade);
+      const atLive = -worstDay * scale;
+      items.push({ key: "drawdown", ok: Object.keys(days).length ? atLive <= s.live.risk.dailyLossLimitSol : null,
+        text: !Object.keys(days).length ? "Worst paper day: no closed paper trades yet"
+          : worstDay >= 0 ? `No losing paper day yet (daily limit ${s.live.risk.dailyLossLimitSol} SOL)`
+          : `Worst paper day at live size: −${atLive.toFixed(4)} SOL vs your daily limit ${s.live.risk.dailyLossLimitSol} SOL` });
+      const dr = this.state.drill;
+      items.push({ key: "drill", ok: !!dr && dr.build === BUILD_ID,
+        text: dr && dr.build === BUILD_ID ? `Phantom test passed on this version (your own record, ticked ${dr.at ? new Date(dr.at * 1000).toLocaleString() : "earlier"})`
+          : "Phantom test passed on this version (you tick this after doing it)" });
+      items.push({ key: "size", ok: s.live.risk.maxSolPerTrade <= DEFAULTS.live.risk.maxSolPerTrade,
+        text: `Start at the minimum size: ${s.live.risk.maxSolPerTrade} SOL per trade (default ${DEFAULTS.live.risk.maxSolPerTrade})` });
+      return { strategy: name, items };
+    }
+    // Save your written expectations for test copies. Each is dated; changing one after trades came in is flagged and logged
+    // with the earlier wording, so a pre-registered expectation can't be quietly rewritten to fit the result.
+    setNotes(map) {
+      const s = JSON.parse(JSON.stringify(this.state.settings));
+      const changes = [];
+      for (const [name, text] of Object.entries(map || {})) {
+        if (!s.strategies[name]) continue;
+        const old = typeof s.strategies[name].notes === "string" ? s.strategies[name].notes : "";
+        const next = String(text || "").slice(0, 200);
+        if (old === next) continue;
+        s.strategies[name].notes = next;
+        changes.push([name, old, next]);
+      }
+      if (!changes.length) return 0;
+      this.updateSettings(s); // validates, then dates each changed expectation (recordNotes)
+      return changes.length;
+    }
+    setDrillPassed(on) {
+      this.state.drill = on ? { build: BUILD_ID, at: this.clock() } : null;
+      this.log("info", on ? "You marked the Phantom test as passed on this version" : "Phantom test mark cleared");
+      this.save();
+    }
+
+    // ------------------------------------------------------------ summary (live and paper kept apart)
+    // invested = what the open trades cost; current = what they're worth now (incl. any part already sold);
+    // realised = every closed trade, all time (each trade's own fees included); total = realised + unrealised.
+    portfolio(side) {
+      const S = this.state.settings;
+      const accts = side === "live" ? ["live"]
+        : [...new Set([...(S.paper.enabled ? Object.keys(S.strategies).filter((k) => S.strategies[k].enabled).map((k) => `paper:${k}`) : []),
+          ...Object.keys(this.state.accounts), ...this.state.positions.map((p) => p.account)])].filter((k) => k.startsWith("paper:"));
+      const o = { side, strategies: accts.length, invested: 0, current: 0, tokensNow: 0, realised: 0, closed: 0, open: 0, unresolved: 0,
+        pendingSol: 0, pending: 0, unresolvedSol: 0, oldestPriceAt: null };
+      for (const a of accts) {
+        const st = this.stats(a);
+        o.realised += st.total; o.closed += st.closed; o.open += st.open;
+        for (const p of this.open(a)) {
+          const v = num(this.valueNow(p), 0); o.invested += p.size; o.current += v; o.tokensNow += v - num(p.realized, 0);
+          const at = isNum(p.lastPriceAt) ? p.lastPriceAt : p.openedAt; o.oldestPriceAt = o.oldestPriceAt === null ? at : Math.min(o.oldestPriceAt, at);
+        }
+        for (const p of this.state.positions.filter((x) => x.account === a)) {
+          if (p.status === "pending") { o.pending++; o.pendingSol += p.size; }        // waiting for your approval right now
+          if (p.status === "unknown") o.unresolvedSol += p.size;                         // can't be valued until you resolve it
+        }
+      }
+      o.unrealised = o.current - o.invested;
+      o.totalPnl = o.realised + o.unrealised;
+      if (side === "live") {
+        o.unresolved = this.unresolved().length;
+        // wallet total = SOL in the wallet + what the tokens still held are worth (SOL from part-sales is already in the balance)
+        o.walletSol = this.wallet && isNum(this.liveBalance) ? this.liveBalance : null;
+        o.walletTotal = o.walletSol === null ? null : o.walletSol + o.tokensNow;
+        o.walletAt = this.liveBalanceAt || null;
+      } else {
+        // pretend money: only strategies that have traded count, so switching an unused strategy on/off doesn't move the baseline
+        const traded = accts.filter((k) => this.state.accounts[k] || this.state.positions.some((p) => p.account === k) || (this.state.archive || {})[k]);
+        o.tradedStrategies = traded.length;
+        o.started = traded.reduce((a, k) => a + num((this.state.accounts[k] || {}).start, S.paper.startingSol), 0);
+        o.paperValue = o.started + o.totalPnl;
+      }
+      o.gbp = isNum(this.solGbp) && this.solGbp > 0 ? this.solGbp : null;
+      o.gbpAt = this.gbpOkAt || null;
+      o.gbpStale = !!(o.gbp && (!o.gbpAt || this.clock() - o.gbpAt > 1800)); // older than 30 minutes
+      return o;
+    }
+
+    // ------------------------------------------------------------ full report, to read or share (e.g. with Claude)
+    // Plain text (Markdown). Nothing secret: the RPC address (which often contains an API key) is reduced to its host.
+    report() {
+      const S = this.state.settings, now = this.clock(), gbp = isNum(this.solGbp) && this.solGbp > 0 ? this.solGbp : null;
+      const pad = (n) => String(n).padStart(2, "0");
+      const ts = (t) => { if (!t) return ""; const d = new Date(t * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+      // Privacy: service addresses are reduced to their main domain (a key can hide in the path, the query OR a subdomain),
+      // and your wallet address is shortened, everywhere in the report including old log lines.
+      const domain = (u) => { let h; try { h = new URL(u).hostname; } catch { return "?"; }
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.startsWith("[")) return "ip-address";
+        const L2 = h.split("."); const two = L2.length > 2 && L2[L2.length - 1].length === 2 && ["co", "com", "org", "net", "ac", "gov"].includes(L2[L2.length - 2]);
+        return L2.slice(two ? -3 : -2).join("."); };
+      const shortKey = (k) => `${k.slice(0, 4)}…${k.slice(-4)}`;
+      const hosts = ["rpcUrl", "jupiterBase", "dexBase", "rugcheckBase"].map((k) => { try { return new URL(S[k]).hostname; } catch { return null; } }).filter(Boolean);
+      const B58 = /[1-9A-HJ-NP-Za-km-z]{32,}/g;                    // addresses (32-44) and private keys (64-88)
+      const free = (t) => String(t).replace(B58, shortKey);       // your own words (notes, names): no addresses or keys in full
+      // your notes and names, wherever they turn up (old log lines quote them)
+      const swaps = Object.keys(S.strategies).flatMap((k) => [this.label(k), S.strategies[k].notes]).filter((t) => typeof t === "string" && free(t) !== t).map((t) => [t, free(t)]);
+      const scrub = (txt) => {
+        let x = String(txt);
+        if (this.wallet && this.wallet.pubkey) x = x.split(this.wallet.pubkey).join(shortKey(this.wallet.pubkey));
+        for (const [a, b] of swaps) x = x.split(a).join(b);
+        x = x.replace(/(Wallet connected: )([1-9A-HJ-NP-Za-km-z]{32,44})/g, (m, a, k) => a + shortKey(k)); // older log lines
+        x = x.replace(/(It said: ")(.*)"/g, (m, a, t) => `${a}${free(t)}"`);                       // old expectation text
+        x = x.replace(/[1-9A-HJ-NP-Za-km-z]{45,}/g, shortKey);                                      // too long for an address: a key
+        x = x.replace(/\b(https?|wss?):\/\/[^\s"')\]]+/gi, (u, sch) => `${sch.toLowerCase()}://${domain(u)}/…`); // any URL: main domain only
+        for (const h of hosts) if (h.split(".").length > 2) x = x.split(h).join(`…${domain("https://" + h)}`);   // bare host names in error messages
+        x = x.replace(/(^|[^\w.…\/-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,24})\b/gi, (m, pre, h) => {  // any other bare host (old services too)
+          const d = domain("https://" + h); return d.toLowerCase() === h.toLowerCase() ? m : `${pre}…${d}`; });
+        x = x.replace(/\b(authorization|x-api-key|api[-_]?key|apikey|x-auth-token|access[-_]?token|client[-_]?secret|private[-_]?key|secret[-_]?key)(["']?\s*:\s*["']?)(?:Bearer\s+)?[^\s"',;&}]+/gi, "$1$2(hidden)");
+        x = x.replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]{6,}/g, "Bearer (hidden)");
+        x = x.replace(/\b(api[-_]?key|apikey|access[-_]?token|token|secret|auth|key|password|passwd|pwd)=[^\s&"']+/gi, "$1=(hidden)");
+        return x;
+      };
+      const lab = (k) => free(this.label(k));
+      // Inert text: token names and log lines come from strangers, so markdown/HTML in them is escaped (shown, never run)
+      const md = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/[\\`*_{}[\]()!~#]/g, (c) => "\\" + c);
+      const cell = (v) => md(scrub(String(v === null || v === undefined ? "" : v).replace(/[|\r\n]/g, " ")).slice(0, 140));
+      const z = (x) => (Math.abs(x) < 5e-7 ? 0 : x); // rounding dust is zero
+      const f = (x0, d = 4) => { if (!isNum(x0)) return "–"; const x = z(x0); return (x > 0 ? "+" : "") + x.toFixed(d); };
+      const fp = (x, d = 1) => (isNum(x) ? (x > 0 ? "+" : "") + x.toFixed(d) + "%" : "–");
+      const money = (s0) => { if (!isNum(s0)) return "–"; const v = z(s0); return `${f(v)} SOL${gbp ? ` (${v < 0 ? "−" : v > 0 ? "+" : ""}£${Math.abs(v * gbp).toFixed(2)})` : ""}`; };
+      const plain = (sol) => (isNum(sol) ? `${sol.toFixed(4)} SOL${gbp ? ` (£${(sol * gbp).toFixed(2)})` : ""}` : "–");
+      const table = (head, rows) => rows.length ? [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n") : "_none_";
+      const host = (u) => { try { return new URL(u).host; } catch { return "?"; } };
+      const L = [];
+      L.push(`# Memebot report`, ``, `Generated ${ts(now)} (phone's local time) · build ${BUILD_ID} · saved-data version ${this.state.stateVersion}`);
+      const stale = gbp && (!this.gbpOkAt || now - this.gbpOkAt > 1800);
+      L.push(`SOL price: ${gbp ? `£${gbp.toFixed(2)}${this.gbpOkAt ? ` (fetched ${ts(this.gbpOkAt)}${stale ? ", MORE THAN 30 MIN OLD" : ""})` : ""}` : "not loaded; £ figures omitted"}. £ figures use this one price for everything.`);
+      const out = this.outages();
+      L.push(``, `## Status`, ``,
+        `- Bot: ${this.running ? "running" : "paused"} · live trading: ${this.liveReady() ? "ON (armed)" : "off"} · kill switch: ${this.state.kill ? "ON" : "off"}`,
+        `- Wallet: ${this.wallet ? `connected (${shortKey(this.wallet.pubkey)})` : "not connected"} · unresolved live trades: ${this.unresolved().length}${this.liveHalt ? ` · live buying paused: ${cell(this.liveHalt)}` : ""}`,
+        `- Last scan: ${this.lastTick ? `${ts(this.lastTick.at)}, ${this.lastTick.candidates} tokens, ${this.lastTick.signals} signals, ${this.lastTick.buys} buys, ${this.lastTick.sells} sells, ${this.lastTick.rejected} rejected` : "none yet"}`,
+        `- Services not responding: ${out.length ? out.map((o) => `${cell(o.name)}${o.denied ? " (refusing access)" : ""}`).join(", ") : "none"} · saved data: ${this.lastSaveBytes ? `${Math.round(this.lastSaveBytes / 1024)} KB` : "?"}${this.saveError ? ` · CAN'T SAVE: ${cell(this.saveError)}` : ""}`);
+      if (this.loadWarning) L.push(`- Load warning: ${cell(this.loadWarning)}`);
+      for (const side of ["live", "paper"]) {
+        const P = this.portfolio(side);
+        if (side === "live" && !P.closed && !P.open && !P.pending && !P.unresolved && !this.wallet) { L.push(``, `## Live summary`, ``, `No live trades and no wallet connected.`); continue; }
+        L.push(``, `## ${side === "live" ? "Live summary (real money)" : `Paper summary (pretend money, ${P.strategies} strategies together)`}`, ``,
+          `- Invested in open trades: ${plain(P.invested)} across ${P.open} position${P.open === 1 ? "" : "s"}`,
+          `- Current value of open trades: ${plain(P.current)}`,
+          `- Unrealised P/L (open): ${money(P.unrealised)}`,
+          `- Realised P/L (${P.closed} closed trades, all time): ${money(P.realised)}`,
+          `- Total P/L: ${money(P.totalPnl)}`);
+        if (P.pending) L.push(`- Waiting for wallet approval: ${plain(P.pendingSol)} (${P.pending}), not in the figures above`);
+        if (P.unresolved) L.push(`- Unresolved: ${plain(P.unresolvedSol)} (${P.unresolved}), not in the figures above until resolved`);
+        if (P.open && P.oldestPriceAt) L.push(`- Open trades valued at prices from ${ts(P.oldestPriceAt)} or later`);
+        if (side === "live") L.push(`- Wallet total now (SOL balance + tokens held): ${P.walletTotal === null ? "wallet not connected" : `${plain(P.walletTotal)}${P.walletAt ? `, balance read ${ts(P.walletAt)}` : ""}`}`);
+        else L.push(`- Paper money (${P.tradedStrategies} strateg${P.tradedStrategies === 1 ? "y" : "ies"} that have traded): started ${P.started.toFixed(2)} SOL, now ${P.paperValue.toFixed(4)} SOL`);
+      }
+      // per strategy
+      const accts = [["live", "Live (real SOL)"], ...Object.keys(S.strategies).map((k) => [`paper:${k}`, `${lab(k)}${S.strategies[k].enabled ? "" : " (off)"}`])];
+      const rows = accts.map(([a, name]) => { const st = this.stats(a), e = this.edge(a);
+        return [name, st.closed, this.sampleLevel(st.closed).text, st.closed ? st.winRate.toFixed(0) + "%" : "–", fp(st.expectancyPct), f(st.expectancySol),
+          st.closed ? (st.pf === Infinity ? "∞" : st.pf.toFixed(2)) : "–", st.closed ? "-" + st.maxDD.toFixed(4) : "–", f(st.worst), st.longestLossStreak,
+          f(st.total), e ? Math.round(e.prob * 100) + "%" : "–", st.open, st.slip.friction.n ? fp(st.slip.friction.median, 2) : "–"]; })
+        .filter((r, i) => i > 0 || r[1] || r[12]);
+      L.push(``, `## Strategies`, ``, table(["Strategy", "n", "sample", "win", "exp/trade", "exp SOL", "PF", "max DD SOL", "worst", "loss streak", "total SOL", "real?", "open", "friction (median)"], rows));
+      // test copies
+      const cmp = Object.keys(S.strategies).filter((k) => S.strategies[k].base).map((k) => this.compare(k)).filter(Boolean);
+      if (cmp.length) {
+        L.push(``, `## Test copies vs their base`, ``, table(["Copy", "vs", "all trades", "exp/trade (all)", "same period kept", "exp diff (kept)", "same tokens", "paired diff", "90% range", "expectation written"],
+          cmp.map((c) => [lab(c.name), lab(c.base), `${c.allA}/${c.allB}`, `${fp(c.expAllA)} vs ${fp(c.expAllB)}`, `${c.nA}/${c.nB}`,
+            c.diff === null ? "–" : f(c.diff, 1) + " pts", c.both, c.paired ? f(c.paired.mean, 1) + " pts" : "–",
+            c.paired && c.paired.ci ? `${f(c.paired.ci.lo, 1)} to ${f(c.paired.ci.hi, 1)}` : "–",
+            c.notes ? `"${free(c.notes)}"${c.notesMeta ? ` (${ts(c.notesMeta.at)}${c.notesMeta.changed ? ", CHANGED after results" : c.notesMeta.late ? ", WRITTEN after results" : ""})` : ""}` : "none"])));
+      }
+      // live readiness
+      const pr = this.promotion(), PL = this.stats(`paper:${S.live.strategy}`), LV = this.stats("live");
+      L.push(``, `## Ready for live? (${cell(lab(pr.strategy))})`, ``, ...pr.items.map((i) => `- ${i.ok === true ? "YES" : i.ok === false ? "NO" : "UNKNOWN"}: ${cell(i.text)}`),
+        ``, `Paper vs live (medians, n): entry slippage ${fp(PL.slip.entry.median, 2)} (${PL.slip.entry.n}) vs ${fp(LV.slip.entry.median, 2)} (${LV.slip.entry.n}); ` +
+        `exit slippage ${fp(PL.slip.exit.median, 2)} (${PL.slip.exit.n}) vs ${fp(LV.slip.exit.median, 2)} (${LV.slip.exit.n}); friction ${fp(PL.slip.friction.median, 2)} (${PL.slip.friction.n}) vs ${fp(LV.slip.friction.median, 2)} (${LV.slip.friction.n})`);
+      // positions
+      const pos = (p) => { const m = this.tradeMetrics(p); return [p.id, p.mode === "live" ? "LIVE" : lab(p.strategy), p.symbol, p.mint, ts(p.openedAt),
+        p.size.toFixed(4), p.status === "open" ? f(num(this.valueNow(p), 0) - p.size) : p.status === "closed" ? f(p.pnl) : "unknown",
+        p.status === "open" || p.status === "closed" ? (p.size ? fp(100 * ((p.status === "open" ? num(this.valueNow(p), 0) - p.size : p.pnl) / p.size)) : "–") : "unknown",
+        p.status === "closed" ? ts(p.closedAt) : p.status, p.status === "closed" && p.openedAt ? Math.round((p.closedAt - p.openedAt) / 60) : "",
+        fp(m.entrySlipPct, 2), fp(m.exitSlipPct, 2), fp(m.frictionPct, 2), p.exitReason || p.why || ""]; };
+      const HEAD = ["id", "strategy", "token", "mint", "opened", "SOL in", "P/L SOL", "P/L %", "closed / status", "held min", "entry slip", "exit slip", "friction", "reason"];
+      const openPos = this.state.positions.filter((p) => p.status !== "closed");
+      L.push(``, `## Open and unresolved positions (${openPos.length})`, ``, table(HEAD, openPos.map(pos)));
+      const closed = this.closed().sort((a, b) => b.closedAt - a.closedAt);
+      L.push(``, `## Closed trades (newest ${Math.min(300, closed.length)} of ${closed.length} kept${Object.values(this.state.archive || {}).reduce((a, x) => a + x.n, 0) ? `; older ones summarised` : ""}; full list in the CSV export)`, ``,
+        table(HEAD, closed.slice(0, 300).map(pos)));
+      // refusals
+      const rj = this.rejectionSummary(7);
+      L.push(``, `## Why not bought (last 7 days)`, ``, table(["stage", "rule", "times", "distinct"], rj.slice(0, 30).map((r) => [r.stage, r.rule, r.count, r.distinct])));
+      // timings
+      L.push(``, `## Diagnostics (last 100 of each, ms)`, ``, table(["step", "median", "p90", "n", "failed"], this.diagnostics().map((r) => [r.stage, Math.round(r.median), Math.round(r.p90), r.n, r.failed])),
+        ``, `Safety checks per strategy in the last scan: ${Object.entries((this.lastTick || {}).checksByStrat || {}).map(([k, n]) => `${cell(lab(k))} ${n}`).join(", ") || "–"}`);
+      // activity log
+      L.push(``, `## Activity log (newest ${Math.min(400, this.state.events.length)})`, ``, ...this.state.events.slice(0, 400).map((e) => `- ${ts(e.t)} [${cell(e.level)}] ${cell(e.msg)}`));
+      // settings, with anything that could hold a key reduced to its host
+      const safe = JSON.parse(JSON.stringify(S));
+      for (const k of ["rpcUrl", "jupiterBase", "dexBase", "rugcheckBase"]) safe[k] = `https://${domain(S[k])}/… (rest hidden)`;
+      // every other piece of text gets the same clean-up as the log; your notes and names also lose full addresses
+      const clean = (o) => { for (const k of Object.keys(o)) {
+        if (typeof o[k] === "string") o[k] = k === "notes" || k === "label" ? free(scrub(o[k])) : scrub(o[k]);
+        else if (o[k] && typeof o[k] === "object") clean(o[k]); } };
+      clean(safe);
+      // backticks can't close the code block early: JSON lets them be written as \u0060
+      L.push(``, `## Settings (addresses reduced to their main domain, so no API key is included)`, ``, "```json", JSON.stringify(safe, null, 1).replace(/`/g, "\\u0060").replace(/</g, "\\u003c").replace(/>/g, "\\u003e"), "```", ``);
+      return L.join("\n");
     }
 
     csv() {
       const f = ["id", "account", "mode", "strategy", "symbol", "mint", "status", "openedAt", "closedAt", "size",
-        "proceeds", "pnl", "entryPrice", "exitPrice", "exitReason", "entrySig", "exitSig", "features"];
+        "proceeds", "pnl", "entryPrice", "exitPrice", "exitReason", "entrySig", "exitSig", "features",
+        "signalPrice", "fillPrice", "entrySlipPct", "exitSlipPct", "frictionPct", "approvalSec", "holdMin"];
       const esc = (v) => {
         if (v === undefined || v === null) return "";
         let t = String(v);
@@ -2025,12 +2816,20 @@ const Engine = (() => {
         return `"${t.replace(/"/g, '""')}"`;
       };
       const iso = (t) => (t ? new Date(t * 1000).toISOString() : "");
-      return [f.join(","), ...this.state.positions.map((p) =>
-        f.map((k) => esc(k === "openedAt" || k === "closedAt" ? iso(p[k]) : k === "features" ? (p.features ? JSON.stringify(p.features) : "") : p[k])).join(","))].join("\n");
+      const r4 = (x) => (x === null || x === undefined ? null : Math.round(x * 1e4) / 1e4);
+      return [f.join(","), ...this.state.positions.map((p) => {
+        const m = this.tradeMetrics(p);
+        const extra = { signalPrice: p.slip ? p.slip.signal : null, fillPrice: p.slip ? p.slip.fill : null, entrySlipPct: r4(m.entrySlipPct),
+          exitSlipPct: r4(m.exitSlipPct), frictionPct: r4(m.frictionPct), approvalSec: r4(m.approvalSec),
+          holdMin: p.closedAt && p.openedAt ? r4((p.closedAt - p.openedAt) / 60) : null };
+        return f.map((k) => esc(k === "openedAt" || k === "closedAt" ? iso(p[k]) : k === "features" ? (p.features ? JSON.stringify(p.features) : "")
+          : k in extra ? extra[k] : p[k])).join(",");
+      })].join("\n");
     }
   }
 
-  return { Bot, Api, DEFAULTS, LABELS, STRATEGIES, LIVE_PHRASE, SOL_MINT, LAMPORTS, parsePair, checkExit, deepMerge, validateSettings, sanitizeState, repairSettings };
+  return { Bot, Api, DEFAULTS, LABELS, STRATEGIES, LIVE_PHRASE, SOL_MINT, LAMPORTS, parsePair, checkExit, deepMerge, validateSettings, sanitizeState, repairSettings,
+    STATE_VERSION, BUILD_ID, STAGES, REJ_STAGES, dayKey, median, quantile };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
 
@@ -2297,23 +3096,31 @@ if (typeof module !== "undefined") module.exports = Engine;
   }
   function leaderboard() {
     const rows = accountsShown().map(([acct, name]) => ({ acct, name, s: bot.stats(acct) }));
-    const ranked = rows.filter((r) => r.s.closed >= 10).sort((a, b) => (b.s.pf === a.s.pf ? b.s.total - a.s.total : b.s.pf - a.s.pf));
+    const ranked = rows.filter((r) => r.s.closed >= 10).sort((a, b) => (b.s.expectancyPct === a.s.expectancyPct ? b.s.total - a.s.total : b.s.expectancyPct - a.s.expectancyPct));
     const waiting = rows.filter((r) => r.s.closed < 10);
     const row = (r, i) => `<tr data-goto="${esc(r.acct)}" tabindex="0" role="link" aria-label="${esc(r.name)}: open its card" ${i === 0 ? 'class="top"' : ""}>
-      <td>${i >= 0 ? i + 1 : "·"}</td><td class="nm">${esc(r.name)}</td><td>${r.s.closed}</td>
+      <td>${i >= 0 ? i + 1 : "·"}</td><td class="nm">${esc(r.name)}<br>${badge(r.s.closed, true)}</td><td>${r.s.closed}</td>
       <td>${r.s.closed ? r.s.winRate.toFixed(0) + "%" : "–"}</td>
       <td class="${r.s.closed ? (r.s.pf >= 1 ? "pos" : "neg") : ""}"><b>${pfTxt(r.s)}</b></td>
       <td class="${cls(r.s.avgRetPct)}">${r.s.closed ? (r.s.avgRetPct >= 0 ? "+" : "") + r.s.avgRetPct.toFixed(1) + "%" : "–"}</td>
       ${edgeCell(bot.edge(r.acct))}</tr>`;
     const most = Math.min(...rows.map((r) => r.s.closed).filter((x) => x > 0), Infinity);
     return `<div class="card"><h2>Leaderboard</h2>
-      <table class="lb"><thead><tr><th></th><th>Strategy</th><th>n</th><th>Win</th><th>PF</th><th>Avg</th><th>Real?</th></tr></thead>
+      <table class="lb"><thead><tr><th></th><th>Strategy</th><th>n</th><th>Win</th><th>PF</th><th>Exp</th><th>Real?</th></tr></thead>
       <tbody>${ranked.map(row).join("")}${waiting.map((r) => row(r, -1)).join("")}</tbody></table>
-      <div class="muted" style="margin-top:8px">Ranked by PF (money won ÷ money lost; ∞ = no losing trade yet) once a strategy has 10+ trades. Avg = average return per trade.
+      ${copiesOn() > 6 ? `<div class="banner warn" style="margin-top:8px">${copiesOn()} test copies are on. Each one splits the same market into smaller samples, so every comparison takes longer to mean anything. Consider testing fewer at once.</div>` : ""}
+      ${enabledCount() > 9 ? `<div class="banner warn" style="margin-top:8px">${enabledCount()} paper strategies are on. Each gets fewer safety checks per scan, so weaker results may mean a strategy was starved of checks, not that it's worse (Settings › Diagnostics shows checks per strategy).</div>` : ""}
+      <div class="muted" style="margin-top:8px">Ranked by expectancy (<b>Exp</b> = average return per trade) once a strategy has 10+ trades. PF = money won ÷ money lost (∞ = no losing trade yet).
+      Badges: "noise" = under 30 trades (keep collecting), "indicative" = 30–99, "100+" = enough to consider for live.
       <b>Real?</b> = how often the average trade stays above zero when its past trades are reshuffled (a bootstrap estimate, shown from 10 trades).
       It isn't a guarantee: with ${rows.length} strategies compared, one will look good by luck, so look for 90%+ that holds as trades keep coming.
       ${most < 30 ? "Rankings are mostly luck until each has about 30 trades." : ""}</div></div>`;
   }
+  const badge = (n, short) => { const l = bot.sampleLevel(n); return `<span class="badge ${l.level}">${short ? l.short : l.text}</span>`; };
+  const copiesOn = () => { const s = bot.state.settings; return s.paper.enabled ? Object.values(s.strategies).filter((x) => x.enabled && x.base).length : 0; };
+  const enabledCount = () => { const s = bot.state.settings; return s.paper.enabled ? Object.values(s.strategies).filter((x) => x.enabled).length : 0; };
+  const fx = (x, d = 1, unit = "%") => (x === null || x === undefined || !Number.isFinite(x) ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(d) + unit);
+  const hm = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const edgeTxt = (prob) => (prob > 0.99 ? ">99%" : prob < 0.01 ? "<1%" : Math.round(prob * 100) + "%");
   function edgeCell(e) {
     if (!e) return `<td class="muted">–</td>`;
@@ -2334,12 +3141,30 @@ if (typeof module !== "undefined") module.exports = Engine;
       <h2 style="margin:0">${esc(title)}</h2><span class="muted">${esc(sub)}${s.open ? ` · ${s.open} open` : ""}</span></div>
       <div class="grid">
         <div class="stat"><b class="${cls(s.total)}">${sol(s.total, 3)}</b><span>P&amp;L SOL${gbp(s.total) ? " · " + gbp(s.total) : ""}</span></div>
+        <div class="stat"><b class="${cls(s.expectancyPct)}">${s.closed ? fx(s.expectancyPct) : "–"}</b><span>expectancy / trade</span></div>
+        <div class="stat"><b class="${s.maxDD > 0 ? "neg" : ""}">${s.closed ? "−" + s.maxDD.toFixed(3) : "–"}</b><span>max drawdown SOL</span></div>
+        <div class="stat"><b>${s.closed}</b><span>closed<br>${badge(s.closed, true)}</span></div>
         <div class="stat"><b>${s.closed ? s.winRate.toFixed(0) + "%" : "–"}</b><span>win rate</span></div>
         <div class="stat"><b class="${s.closed ? (s.pf >= 1 ? "pos" : "neg") : ""}">${pfTxt(s)}</b><span>PF</span></div>
-        <div class="stat"><b>${s.closed}</b><span>closed</span></div>
-        <div class="stat"><b class="${cls(s.avgRetPct)}">${s.closed ? (s.avgRetPct >= 0 ? "+" : "") + s.avgRetPct.toFixed(1) + "%" : "–"}</b><span>avg per trade</span></div>
-        <div class="stat"><b>${s.value !== null ? s.value.toFixed(2) : s.open ? sol(s.unrealized, 3) : "–"}</b><span>${s.value !== null ? "value now (SOL)" : "open P&L"}</span></div>
-      </div>${edgeLine(account)}${spark(s.curve)}</div>`;
+      </div>${edgeLine(account)}${spark(s.curve)}${moreMetrics(s)}</div>`;
+  }
+  const slipLine = (g) => (g.n ? `${fx(g.median, 2)} median, ${fx(g.p90, 2)} p90 (${g.n} trades)` : "not measured yet");
+  function moreMetrics(s) {
+    if (!s.closed && !s.open) return "";
+    return `<details class="more"><summary>All metrics</summary><div class="kv">
+      <span>Sample size</span><span>${s.closed} closed: ${esc(bot.sampleLevel(s.closed).text)}</span>
+      <span>Expectancy in SOL</span><span>${s.closed ? sol(s.expectancySol, 4) + " per trade" : "–"}</span>
+      <span>Max drawdown, % of start</span><span>${s.maxDDPct !== null && s.closed ? s.maxDDPct.toFixed(1) + "%" : "–"}</span>
+      <span>Value now</span><span>${s.value !== null ? s.value.toFixed(3) + " SOL" : s.open ? sol(s.unrealized, 3) + " SOL open" : "–"}</span>
+      <span>Average win / loss</span><span>${s.avgWin !== null ? "+" + s.avgWin.toFixed(4) : "–"} / ${s.avgLoss !== null ? "−" + s.avgLoss.toFixed(4) : "–"} SOL (breakevens excluded)</span>
+      <span>Worst single trade</span><span>${s.worst !== null ? sol(s.worst, 4) + " SOL" : "–"}</span>
+      <span>Longest losing streak</span><span>${s.longestLossStreak} trade${s.longestLossStreak === 1 ? "" : "s"}${s.curLossStreak ? ` (now ${s.curLossStreak})` : ""}</span>
+      <span>Time held</span><span>${s.medianHoldMin !== null ? Math.round(s.medianHoldMin) + " min median (kept trades)" : "–"}${s.avgHoldMin !== null ? `, ${Math.round(s.avgHoldMin)} min average (all)` : ""}</span>
+      <span>Entry slippage</span><span>${slipLine(s.slip.entry)}</span>
+      <span>Exit slippage</span><span>${slipLine(s.slip.exit)}</span>
+      <span>Friction per trade</span><span>${slipLine(s.slip.friction)}</span>
+    </div><div class="muted" style="margin-top:6px">Positive slippage/friction = cost to you. Medians use trades still kept in full (${s.keptN});
+      older trades are summarised.${s.legacyN ? ` Drawdown, worst trade, streaks and slippage don't include ${s.legacyN} trade${s.legacyN === 1 ? "" : "s"} summarised before this version (unknown, not zero); their break-even trades count as losses in the average loss, as they weren't kept separately.` : ""}</div></details>`;
   }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -2366,9 +3191,29 @@ if (typeof module !== "undefined") module.exports = Engine;
       <b class="${cls(p.pnl)}">${sol(p.pnl)}</b></div>`;
   }
 
+  function renderStrip(live) {
+    const sep = `<span class="sep">·</span>`, armed = live;
+    const liveExists = bot.state.positions.some((p) => p.mode === "live" && ["open", "unknown", "pending"].includes(p.status));
+    const mode = armed ? "LIVE ARMED" : bot.wallet || liveExists ? "LIVE OFF" : "PAPER";
+    const l1 = [`<span class="mode">${mode}</span>${bot.running ? "Running" : "Paused"}`];
+    if (bot.state.kill) l1.push(`<span class="warnword">Kill switch ON</span>`);
+    const un = bot.unresolved().length;
+    if (un) l1.push(`<span class="warnword">${un} unresolved live trade${un > 1 ? "s" : ""}</span>`);
+    const showLive = !!bot.wallet || bot.state.positions.some((p) => p.mode === "live");
+    // live and paper are never added together; "closed today" is today's results, "open" is since each position was bought
+    const L = bot.dayPnl("live"), P = bot.paperDay();
+    const nLive = bot.open("live").length, nPaper = bot.open().filter((p) => p.mode === "paper").length;
+    const lLive = showLive ? [`<b>Live</b>: ${nLive} open <b>${sol(L.unrealized, 4)}</b> since bought`, `closed today <b>${sol(L.realized, 4)}</b> SOL${L.fees > 0 ? `, failed-tx fees −${L.fees.toFixed(4)}` : ""}`] : [];
+    const lPaper = [`<b>Paper</b>${P.strategies > 1 ? ` (${P.strategies} strategies together)` : ""}: ${nPaper} open <b>${sol(P.unrealized, 3)}</b> since bought`, `closed today <b>${sol(P.realized, 3)}</b> SOL`];
+    const l3 = bot.wallet ? [`Wallet <span class="mono">${esc(short(bot.wallet.pubkey))}</span>: ${bot.liveBalance !== null ? `<b>${bot.liveBalance.toFixed(4)} SOL</b>` : "balance unknown"}${bot.liveBalanceAt ? ` as of ${hm(bot.liveBalanceAt)}` : ""}`] : [];
+    $("strip").className = "strip" + (armed ? " armed" : "");
+    $("strip").innerHTML = [l1, lLive, lPaper, l3].filter((x) => x.length).map((x) => `<div>${x.join(sep)}</div>`).join("");
+  }
+
   render = () => {
     const s = bot.state.settings;
     const live = bot.liveReady();
+    renderStrip(live);
     $("dot").className = "dot" + (bot.running ? (live ? " live" : " on") : "");
     $("runBtn").textContent = bot.running ? "Pause" : "Start";
     $("statusText").textContent = bot.running ? (live ? "Running · LIVE on" : "Running · paper") : "Paused";
@@ -2400,6 +3245,7 @@ if (typeof module !== "undefined") module.exports = Engine;
     $("banners").innerHTML = b.join("");
 
     if (tab === "home") {
+      renderSummary();
       $("strategyCards").innerHTML = leaderboard() +
         accountsShown().map(([acct, name]) => statsCard(acct, name, acct === "live" ? "real SOL" : "paper")).join("");
     }
@@ -2409,8 +3255,10 @@ if (typeof module !== "undefined") module.exports = Engine;
       renderAnalysis();
       const cl = bot.closed().sort((a, c) => c.closedAt - a.closedAt).slice(0, 100);
       $("closedList").innerHTML = cl.length ? cl.map((p) => posRow(p, false)).join("") : `<div class="muted">None yet.</div>`;
+      renderCompare();
     }
     if (tab === "activity") {
+      renderRejections();
       const showRej = $("showRejects").checked;
       const evs = bot.state.events.filter((e) => showRej || e.level !== "reject").slice(0, 200);
       $("events").innerHTML = evs.length
@@ -2429,8 +3277,10 @@ if (typeof module !== "undefined") module.exports = Engine;
       $("disarmBtn").disabled = !live;
       const ls = bot.stats("live");
       $("liveStats").innerHTML = ls.closed || ls.open
-        ? `${ls.closed} closed, ${ls.open} open · P&amp;L <b class="${cls(ls.total)}">${sol(ls.total)} SOL</b> · win rate ${ls.winRate.toFixed(0)}%`
+        ? `${ls.closed} closed, ${ls.open} open · P&amp;L <b class="${cls(ls.total)}">${sol(ls.total)} SOL</b> · win rate ${ls.winRate.toFixed(0)}%` +
+          (ls.closed ? ` · expectancy ${fx(ls.expectancyPct)} per trade · max drawdown −${ls.maxDD.toFixed(4)} SOL` : "")
         : "No live trades yet.";
+      renderGap(); renderPromo();
       const un = bot.unresolved();
       $("unresolvedCard").classList.toggle("hidden", !un.length);
       $("unresolvedList").innerHTML = un.map((p) => `<div class="item"><div class="grow"><span class="sym">${esc(p.symbol)}</span> <span class="muted">${p.sellAttempted ? "sell" : "buy"}</span>
@@ -2438,7 +3288,155 @@ if (typeof module !== "undefined") module.exports = Engine;
         <button class="small" data-resolve="${p.id}:hold">I still hold it</button>
         <button class="small" data-resolve="${p.id}:gone">${p.sellAttempted ? "It sold" : "Buy didn't land"}</button></div>`).join("");
     }
+    if (tab === "settings") renderDiag();
   };
+
+  // ---------- summary in £ (live and paper kept apart)
+  function renderSummary() {
+    const L = bot.portfolio("live"), P = bot.portfolio("paper"), g = P.gbp;
+    const gb = (x, signed) => (g === null ? "" : `${signed ? (x < 0 ? "−" : x > 0 ? "+" : "") : ""}£${Math.abs(x * g).toFixed(2)}`);
+    const z = (v) => (Math.abs(v) < 5e-7 ? 0 : v); // rounding dust is zero, not "−£0.00"
+    const row = (label, x0, signed, cls2, extra, x = z(x0)) => `<span class="lbl${extra ? " tot" : ""}">${label}</span><span class="val${extra ? " tot" : ""} ${signed ? cls(x) : ""}">` +
+      (g === null ? `${signed ? sol(x, 4) : x.toFixed(4)} SOL` : `${gb(x, signed)}<small>${signed ? sol(x, 4) : x.toFixed(4)} SOL</small>`) + `</span>`;
+    const block = (P2, title) => `<div class="sumhead">${title}</div><div class="sum">
+      ${row(`Invested in open trades (${P2.open})`, P2.invested, false)}
+      ${row("Current value of open trades", P2.current, false)}
+      ${row("Unrealised P/L (open)", P2.unrealised, true)}
+      ${row(`Realised P/L (${P2.closed} closed, all time)`, P2.realised, true)}
+      ${row("Total P/L", P2.totalPnl, true, null, true)}`;
+    const showLive = L.open || L.closed || L.pending || L.unresolved || bot.wallet;
+    let html = "";
+    const extra = (P2) => (P2.pending ? row(`Waiting for your approval (${P2.pending}), not counted above`, P2.pendingSol, false) : "") +
+      (P2.unresolved ? row(`Unresolved (${P2.unresolved}), not counted above`, P2.unresolvedSol, false) : "");
+    if (showLive) html += block(L, "Live (real money)") + extra(L) +
+      (L.walletTotal !== null ? row(`Wallet total now (SOL + tokens)${L.walletAt ? `, read ${hm(L.walletAt)}` : ""}`, L.walletTotal, false) : `<span class="lbl">Wallet total</span><span class="val muted">connect wallet</span>`) +
+      `</div>${L.unresolved ? `<div class="banner warn" style="margin-top:8px">${L.unresolved} unresolved live trade${L.unresolved > 1 ? "s aren't" : " isn't"} counted until you resolve ${L.unresolved > 1 ? "them" : "it"} (Live tab).</div>` : ""}`;
+    html += block(P, `Paper (pretend money, ${P.strategies} strateg${P.strategies === 1 ? "y" : "ies"} together)`) +
+      (P.tradedStrategies ? row(`Paper money now (${P.tradedStrategies} that have traded, started ${P.started.toFixed(1)})`, P.paperValue, false) : `<span class="lbl">Paper money now</span><span class="val muted">no paper trades yet</span>`) + `</div>`;
+    const ages = [L.oldestPriceAt, P.oldestPriceAt].filter((x) => x);
+    html += `<div class="muted" style="margin-top:8px">${g === null ? "£ figures appear once the SOL price has loaded (after the first scan)." :
+      `£ at today's SOL price (£${g.toFixed(2)}${P.gbpAt ? `, ${hm(P.gbpAt)}` : ""}) for every figure, including older trades.`}
+      ${P.gbpStale ? `<b class="neg">The SOL price is more than 30 minutes old</b> (CoinGecko not answering), so £ figures may be off. ` : ""}
+      ${ages.length ? `Open trades valued at prices from ${hm(Math.min(...ages))} or later. ` : ""}
+      Realised P/L includes each trade's own fees; fees from failed live transactions aren't included.</div>`;
+    $("summaryBody").innerHTML = html;
+  }
+
+  // ---------- full report export: share sheet where the phone supports it, otherwise a download
+  async function exportReport() {
+    const txt = bot.report();
+    const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
+    const name = `memebot-report-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.md`;
+    const file = typeof File === "function" ? new File([txt], name, { type: "text/markdown" }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Memebot report" }); toast("Report shared"); return; }
+      catch (e) { if (e && e.name === "AbortError") return; /* share failed: fall back to a download */ }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([txt], { type: "text/markdown" }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(`Saved ${name}: attach it in your chat with Claude`);
+  }
+  $("exportBtn").onclick = guard(exportReport);
+  $("exportBtn2").onclick = guard(exportReport);
+
+  // ---------- V5: why not bought
+  function renderRejections() {
+    const days = Number($("rejRange").value || 1);
+    const sum = bot.rejectionSummary(days);
+    const total = sum.reduce((a, r) => a + r.count, 0);
+    $("rejCounts").innerHTML = total
+      ? `<div class="muted">${total} refusal${total === 1 ? "" : "s"} ${days === 1 ? "today" : "in the last 7 days"}, by rule (every time, and in brackets the count after merging repeats of the same token, strategy and rule within 10 minutes):</div>` +
+        sum.slice(0, 14).map((r) => `<div class="cnt"><span><span class="st">${esc(r.stage)}</span> ${esc(r.rule)}</span><b>${r.count}×${r.distinct !== r.count ? ` <span class="muted">(${r.distinct})</span>` : ""}</b></div>`).join("")
+      : `<div class="muted">No refusals ${days === 1 ? "today" : "in the last 7 days"}.</div>`;
+    const vt = (v) => (v === null ? "" : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(Math.round(v * 100) / 100));
+    const feed = bot.rejectionsSince(days).slice(0, 60);
+    $("rejFeed").innerHTML = feed.length ? feed.map((r) => `<div class="rej"><time class="muted">${when(r.t)}</time>
+      <b>${esc(r.symbol)}</b> <span class="tag ${r.account === "live" ? "live" : ""}">${r.account === "live" ? "LIVE" : esc(bot.label(r.strategy))}</span>
+      <div><span class="st">${esc(r.stage)}</span> ${esc(r.rule)}${r.value !== null ? `: <b>${esc(vt(r.value))}</b>${r.threshold !== null ? ` (limit ${esc(vt(r.threshold))})` : ""}` : ""}</div>
+      <div class="mono muted" style="font-size:11px">${esc(r.mint)}</div></div>`).join("") : `<div class="muted">Nothing refused yet.</div>`;
+  }
+  $("rejRange").onchange = () => renderRejections();
+
+  // ---------- T1: test copies vs their base
+  function renderCompare() {
+    const s = bot.state.settings;
+    const rows = Object.keys(s.strategies).filter((k) => s.strategies[k].base).map((k) => bot.compare(k)).filter(Boolean);
+    if (!rows.length) { $("compareBody").innerHTML = `<div class="muted">No test copies set up.</div>`; $("saveNotesBtn").classList.add("hidden"); return; }
+    const editing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.note;
+    if (editing) return; // don't redraw while you're typing
+    $("compareBody").innerHTML = rows.map((c) => {
+      const verdict = { early: `<span class="badge noise">too early to judge</span>`, indicative: `<span class="badge indicative">indicative only</span>`,
+        fewPairs: `<span class="badge indicative">enough trades, too few on the same tokens (${c.both} of 30)</span>`, judge: `<span class="badge enough">enough trades to judge</span>` }[c.verdict];
+      const m = c.notesMeta;
+      const noteInfo = m ? `<div class="muted" style="font-size:12px">Written ${when(m.at)}${m.after ? ` after ${m.after} trade${m.after === 1 ? "" : "s"}` : ", before any trades"}.</div>` +
+        (m.changed ? `<div class="banner warn" style="margin-top:4px">Changed after trades came in${m.prev ? `; it said: "${esc(m.prev)}"` : ""}. A conclusion based on an expectation written after the results isn't a fair test.</div>`
+          : m.late ? `<div class="banner warn" style="margin-top:4px">First written after ${m.after} trade${m.after === 1 ? "" : "s"} were in, so it isn't a before-the-results expectation. Reset paper results to start a fair test with it.</div>` : "") : "";
+      const pd = c.paired;
+      return `<div class="item" style="display:block">
+        <b>${esc(bot.label(c.name))}</b> <span class="muted">vs ${esc(bot.label(c.base))}</span> ${verdict}
+        <div class="kv">
+          <span>All trades (copy / base)</span><span>${c.allA} / ${c.allB}: ${fx(c.expAllA)} vs ${fx(c.expAllB)} per trade</span>
+          <span>Same period, kept in full</span><span>${c.nA} / ${c.nB}${c.since ? ` since ${when(c.since)}` : ""}${c.outA || c.outB ? ` (${c.outA} / ${c.outB} not compared here: summarised, or from before both were running)` : ""}</span>
+          <span>Average per trade (kept)</span><span>${fx(c.expA)} vs ${fx(c.expB)}${c.diff !== null ? ` → <b class="${cls(c.diff)}">${fx(c.diff, 1, " pts")}</b>` : ""}</span>
+          <span>Same tokens (both traded)</span><span>${c.both}${pd ? `: copy ${fx(pd.mean, 1, " pts")} on average` : ""}${pd && pd.ci ? ` (90% range ${fx(pd.ci.lo, 1)} to ${fx(pd.ci.hi, 1)}, approximate)` : pd ? " (range shown from 10)" : ""}</span>
+          <span>Only the copy / only the base</span><span>${c.onlyA} / ${c.onlyB}</span>
+        </div>
+        <label for="note_${esc(c.name)}">What you expect this copy to show (write it before judging)</label>
+        <input id="note_${esc(c.name)}" data-note="${esc(c.name)}" maxlength="200" value="${esc(c.notes)}" placeholder="e.g. a 10% stop loses less per trade without fewer wins">
+        ${noteInfo}
+      </div>`;
+    }).join("") + `<div class="muted" style="margin-top:8px">Sample size and "all trades" include summarised older trades; the same-period and same-token detail uses trades still kept in full.
+      Results from different tokens or a different week aren't a fair comparison, which is why the same-token line matters most.</div>`;
+    $("saveNotesBtn").classList.remove("hidden");
+  }
+  $("saveNotesBtn").onclick = guard(async () => {
+    const map = {};
+    document.querySelectorAll("[data-note]").forEach((i) => { map[i.dataset.note] = i.value.slice(0, 200); });
+    const n = bot.setNotes(map);
+    toast(n ? "Expectations saved (dated)" : "Nothing changed");
+    if (document.activeElement) document.activeElement.blur();
+    render();
+  });
+
+  // ---------- A1: paper vs live gap, for the live strategy
+  function renderGap() {
+    const s = bot.state.settings, P = bot.stats(`paper:${s.live.strategy}`), L = bot.stats("live");
+    const row = (label, k) => `<span>${label}</span><span>paper ${P.slip[k].n ? fx(P.slip[k].median, 2) : "–"} (${P.slip[k].n}) · live ${L.slip[k].n ? fx(L.slip[k].median, 2) : "–"} (${L.slip[k].n})</span>`;
+    const enough = L.slip.friction.n >= 20;
+    $("gapBody").innerHTML = `<div class="muted">Strategy: <b>${esc(bot.label(s.live.strategy))}</b> · medians, with trade counts in brackets</div>
+      <div class="kv">${row("Entry slippage", "entry")}${row("Exit slippage", "exit")}${row("Friction per trade", "friction")}</div>` +
+      (enough ? `<div style="margin-top:8px">Live costs <b class="${cls(-(L.slip.friction.median - P.slip.friction.median))}">${fx(L.slip.friction.median - P.slip.friction.median, 2, " pts")}</b> more per trade than paper.</div>`
+        : `<div class="banner warn" style="margin-top:8px">Not enough live trades to measure the gap (${L.slip.friction.n} of 20). Until then, assume live does worse than paper.</div>`);
+  }
+  // ---------- T1: ready for live?
+  function renderPromo() {
+    const pr = bot.promotion();
+    $("promoBody").innerHTML = `<div class="muted">For <b>${esc(bot.label(pr.strategy))}</b>:</div>` + pr.items.map((i) =>
+      `<div class="check"><span class="mark ${i.ok === true ? "pos" : i.ok === false ? "neg" : ""}">${i.ok === true ? "✓ Yes" : i.ok === false ? "✗ No" : "? Unknown"}</span><span>${esc(i.text)}</span></div>`).join("");
+    $("drillChk").checked = !!bot.state.drill && bot.state.drill.build === E.BUILD_ID;
+  }
+  $("drillChk").onchange = () => { bot.setDrillPassed($("drillChk").checked); render(); };
+
+  // ---------- A4: diagnostics
+  const STAGE_NAMES = { tick: "Whole scan (total)", scan: "Token lists + SOL mood", snapshots: "Token prices (DexScreener)", positions: "Open positions (full scan)",
+    "positions.fast": "Open positions (5-second checks)", buys: "Looking for buys (signals, checks, buys)",
+    safety: "Safety check (total)", "safety.mint": "· token info (RPC)", "safety.holders": "· top holders (RPC)", "safety.rugcheck": "· RugCheck",
+    "safety.quotes": "· buy/sell quotes (Jupiter)", organic: "Organic score", "paper.quote": "Paper fill quote", "live.quoteToPrompt": "Live: quote → wallet prompt",
+    "live.approval": "Live: prompt → approved (your time)", "live.confirm": "Live: sent → confirmed" };
+  function renderDiag() {
+    const d = bot.diagnostics(), secs = (ms) => (ms === null ? "–" : ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms) + " ms");
+    const lt = bot.lastTick || {}, cbs = lt.checksByStrat || {};
+    $("diagBody").innerHTML = (d.length ? `<table class="dg"><thead><tr><th>Step</th><th>median</th><th>p90</th><th>n</th><th>failed</th></tr></thead><tbody>` +
+      d.map((r) => `<tr><td>${esc(STAGE_NAMES[r.stage] || r.stage)}</td><td>${secs(r.median)}</td><td>${secs(r.p90)}</td><td>${r.n}</td><td class="${r.failed ? "neg" : ""}">${r.failed}</td></tr>`).join("") + `</tbody></table>`
+      : `<div class="muted">No timings yet: start the bot.</div>`) +
+      (Object.keys(cbs).length ? `<h3>Safety checks per strategy, last scan</h3>` + Object.entries(cbs).map(([k, n]) => `<div class="cnt"><span>${esc(bot.label(k))}</span><b>${n}</b></div>`).join("") : "") +
+      `<div class="muted" style="margin-top:6px">Timings include failed and abandoned steps (declined prompts, timeouts, errors), counted under "failed".
+      ${bot.lastSaveBytes ? `Saved data: <b>${(bot.lastSaveBytes / 1024).toFixed(0)} KB</b> (browsers allow roughly 5,000 KB; older trades are summarised automatically). ` : ""}
+      A warning appears in Activity when a scan takes over ${bot.state.settings.diagnostics.scanBudgetSec} s or a safety check over ${bot.state.settings.diagnostics.safetyBudgetSec} s.</div>`;
+  }
 
   function fmtCut(v, unit) {
     if (unit === "$") return "$" + Math.round(v).toLocaleString();
@@ -2466,8 +3464,15 @@ if (typeof module !== "undefined") module.exports = Engine;
       if (a.n < 30) html += `<div class="banner warn" style="margin-top:8px">Early look only (${a.n} trades). Treat these as hints until about 30+.</div>`;
       html += a.rows.slice(0, 8).map((r) => {
         const better = r.above.avgRet >= r.below.avgRet ? "higher" : "lower";
+        const ho = r.holdout;
+        const hoTxt = !ho ? `<span class="badge indicative">untested: needs 40+ trades</span>`
+          : !ho.verdict ? `<span class="badge indicative">untested: ${esc(ho.reason)}</span>`
+          : ho.verdict === "held" ? `<span class="badge enough">same direction in later trades (not proof)</span>`
+          : ho.verdict === "reversed" ? `<span class="badge noise">didn't hold up in later trades</span>` : `<span class="badge indicative">unclear in later trades</span>`;
+        const hoLine = ho && ho.verdict ? `<div class="muted" style="font-size:12px;margin-top:4px">Fair test: split at ${fmtCut(ho.cut, r.unit)} using the older ${ho.n1} trades
+          (${pct(ho.inDiff)} difference), then checked on the newer ${ho.n2}: <b>${pct(ho.outDiff)}</b> (strength ${Number.isFinite(ho.z) ? ho.z.toFixed(1) : ho.z > 0 ? "very strong" : "–"}; 1.6+ needed).</div>` : "";
         return `<div class="item" style="display:block">
-          <b>${esc(r.label)}</b> <span class="muted">· ${better} did better</span>
+          <b>${esc(r.label)}</b> <span class="muted">· ${better} did better</span> ${hoTxt}${hoLine}
           <div class="grid" style="grid-template-columns:1fr 1fr">
             <div class="stat"><span>${fmtCut(r.cut, r.unit)} or more (${r.above.n})</span>
               <b class="${cls(r.above.avgRet)}">${pct(r.above.avgRet)}</b><span>${r.above.winRate.toFixed(0)}% wins</span></div>
@@ -2475,7 +3480,11 @@ if (typeof module !== "undefined") module.exports = Engine;
               <b class="${cls(r.below.avgRet)}">${pct(r.below.avgRet)}</b><span>${r.below.winRate.toFixed(0)}% wins</span></div>
           </div></div>`;
       }).join("") || `<div class="muted">No clear differences yet.</div>`;
-      html += `<div class="muted" style="margin-top:8px">Sorted by the biggest difference in average return per trade.
+      html += `<div class="muted" style="margin-top:8px">The two boxes use all kept trades (that's where a pattern is found, so they flatter it).
+        The fair test finds the split on the older half, then checks it on the newer half: it must point the same way, by 2+ points, clearly enough
+        (strength 1.6+, with 10+ trades on each side). Patterns that reversed are listed last. Even "same direction" isn't proof: luck alone earns it on roughly 1 to 3 patterns in every 100, so with this many checked, expect a false one now and then. Test it as a paper copy first.
+        Uses trades kept in full; older summarised trades have no entry stats.
+        Otherwise sorted by the biggest difference in average return per trade.
         A pattern is worth acting on only if it holds as more trades come in; test any change as a paper copy first.</div>`;
     }
     $("anaBody").innerHTML = html;
